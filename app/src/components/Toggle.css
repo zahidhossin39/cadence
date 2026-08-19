@@ -1,0 +1,75 @@
+.toggle-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.toggle-group.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.toggle-group__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  min-height: 28px;
+}
+
+.toggle-group__label {
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle-switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  background: var(--panel-recess);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  flex: none;
+  transition:
+    background var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+
+.toggle-switch:hover:not(:disabled) {
+  background: var(--panel-raised);
+  border-color: var(--ink-faint);
+}
+
+.toggle-switch:active:not(:disabled) {
+  background: var(--panel-hover);
+}
+
+.toggle-switch.is-checked {
+  background: var(--panel-raised);
+  border-color: var(--advisory);
+}
+
+.toggle-switch__thumb {
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: var(--ink-faint);
+  border-radius: var(--r-xs);
+  transition:
+    transform var(--dur-fast) var(--ease),
+    background var(--dur-fast) var(--ease);
+}
+
+.toggle-switch.is-checked .toggle-switch__thumb {
+  transform: translateX(16px);
+  background: var(--advisory);
+  box-shadow: 0 0 6px var(--advisory-edge);
+}
+
+.toggle-group__help {
+  font-size: var(--t-small);
+  color: var(--ink-faint);
+  line-height: 1.4;
+}

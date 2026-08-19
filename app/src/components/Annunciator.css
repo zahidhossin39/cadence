@@ -1,0 +1,258 @@
+/*
+  The annunciator strip — the persistent instrument.
+
+  Each channel is a backlit legend plate. Unlit, it is a recessed dark face
+  with ghosted text; lit, the lamp behind it comes up and washes the plate in
+  its status color. That is the whole interaction language of this app: you
+  learn four colors once and every surface, including the break overlay,
+  speaks them.
+*/
+
+.annunciator {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 1px;
+  height: var(--strip-h);
+  background: var(--rule-faint);
+  border-bottom: 1px solid var(--rule);
+  flex: none;
+}
+
+/* ---- Per-channel identity accents -------------------------------- */
+.lamp[data-channel="eyes"] {
+  --lamp-accent: var(--accent-eyes);
+}
+
+.lamp[data-channel="move"] {
+  --lamp-accent: var(--accent-move);
+}
+
+.lamp[data-channel="fatigue"] {
+  --lamp-accent: var(--accent-fatigue);
+}
+
+.lamp[data-channel="focus"] {
+  --lamp-accent: var(--accent-focus);
+}
+
+.lamp[data-channel="battery"] {
+  --lamp-accent: var(--accent-battery);
+}
+
+/* ---- The plate ------------------------------------------------------ */
+
+.lamp {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: 11px var(--s-4) 10px;
+  background: var(--panel-recess);
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--lamp-accent, transparent) 35%, var(--rule-faint));
+  text-align: left;
+  overflow: hidden;
+  transition:
+    background var(--dur-slow) var(--ease),
+    border-color var(--dur-slow) var(--ease),
+    transform var(--dur-snap) var(--ease-spring);
+}
+
+.lamp:not(.is-static) {
+  cursor: pointer;
+}
+
+.lamp:not(.is-static):hover {
+  background: var(--panel-raised);
+  transform: translateY(-1px);
+}
+
+.lamp:not(.is-static):active {
+  transform: scale(0.98);
+}
+
+/* Subtle always-visible identity tint (soft colored top glow, opacity ~0.12) */
+.lamp::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--lamp-accent, transparent) 0%, transparent 65%);
+  opacity: 0.12;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity var(--dur-slow) var(--ease);
+}
+
+/* The illuminated wash. A lamp sits behind the plate and throws light up
+   from the bottom edge, so the gradient runs upward, not down. */
+.lamp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, var(--lamp-lit) 0%, transparent 78%);
+  opacity: 0;
+  transition: opacity var(--dur-slow) var(--ease);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.lamp[data-state="nominal"] {
+  --lamp: var(--nominal);
+  --lamp-lit: var(--nominal-lit);
+  --lamp-edge: var(--nominal-edge);
+}
+
+.lamp[data-state="advisory"] {
+  --lamp: var(--advisory);
+  --lamp-lit: var(--advisory-lit);
+  --lamp-edge: var(--advisory-edge);
+}
+
+.lamp[data-state="caution"] {
+  --lamp: var(--caution);
+  --lamp-lit: var(--caution-lit);
+  --lamp-edge: var(--caution-edge);
+}
+
+.lamp[data-state="warning"] {
+  --lamp: var(--warning);
+  --lamp-lit: var(--warning-lit);
+  --lamp-edge: var(--warning-edge);
+}
+
+.lamp.is-lit {
+  border-top-color: var(--lamp-edge);
+}
+
+.lamp.is-lit::after {
+  opacity: 1;
+}
+
+/* Caution and warning breathe. Slow enough to register as an instrument
+   coming alive rather than a notification demanding a click — and reduced
+   motion flattens it to a steady lamp, never a flash. */
+.lamp.is-lit[data-state="caution"]::after,
+.lamp.is-lit[data-state="warning"]::after {
+  animation: lamp-breathe var(--dur-breath) ease-in-out infinite;
+}
+
+@keyframes lamp-breathe {
+  0%,
+  100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamp.is-lit::after {
+    animation: none !important;
+    opacity: 1;
+  }
+}
+
+/* ---- Plate contents ------------------------------------------------- */
+
+.lamp__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  position: relative;
+  z-index: 2;
+}
+
+.lamp__legend {
+  color: var(--ink-ghost);
+  transition: color var(--dur-slow) var(--ease);
+}
+
+.lamp.is-lit .lamp__legend {
+  color: var(--lamp);
+}
+
+/* The pilot light: a small physical bulb in the corner of the plate. */
+.lamp__pilot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink-ghost);
+  flex: none;
+  transition:
+    background var(--dur-slow) var(--ease),
+    box-shadow var(--dur-slow) var(--ease);
+}
+
+.lamp.is-lit .lamp__pilot {
+  background: var(--lamp);
+  box-shadow: 0 0 6px 0 var(--lamp-edge);
+}
+
+.lamp__value {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  font-size: 1.3125rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink-dim);
+  transition: color var(--dur-slow) var(--ease);
+}
+
+.lamp.is-lit .lamp__value {
+  color: var(--ink-bright);
+}
+
+.lamp__unit {
+  font-family: var(--font-label);
+  font-size: var(--t-micro);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.lamp__status {
+  font-family: var(--font-label);
+  font-size: var(--t-micro);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  white-space: nowrap;
+  transition: color var(--dur-slow) var(--ease);
+  position: relative;
+  z-index: 2;
+}
+
+.lamp.is-lit .lamp__status {
+  color: var(--lamp);
+}
+
+/* ---- Interval progress ---------------------------------------------
+   A hairline that fills along the bottom edge of the plate as the channel
+   runs down. It is the only always-moving element in the strip. */
+.lamp__progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--lamp, var(--rule-strong));
+  opacity: 0.55;
+  /* Scaled rather than resized: this ticks every second for the whole working
+     day, and animating width would relayout the strip on every frame. */
+  transform-origin: left center;
+  transition: transform 1s linear;
+  z-index: 2;
+}
+
+.lamp.is-lit .lamp__progress {
+  opacity: 1;
+}

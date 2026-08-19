@@ -1,0 +1,150 @@
+/*
+  CADENCE — DESIGN TOKENS
+  World: aviation annunciator panel. Deep desaturated blue-black instrument
+  ground, engraved hairlines, backlit legend plates, graded status lamps.
+
+  The status vocabulary (nominal / advisory / caution / warning) is the whole
+  system. Every escalation stage, every channel state, and the overlay itself
+  speak it. Learn four colors once, read the app forever.
+*/
+
+:root {
+  /* ---- Ground: the panel itself ------------------------------------ */
+  /* Blue-black, never neutral grey and never pure #000. An instrument
+     panel is a painted metal face, and painted metal has a hue. */
+  --panel-void: #04060a;      /* behind everything; overlay ground */
+  --panel-base: #090d13;      /* app background */
+  --panel-surface: #0e141c;   /* panel faces */
+  --panel-raised: #141c26;    /* tiles, inputs, controls */
+  --panel-recess: #06090e;    /* recessed wells: charts, readouts */
+  --panel-hover: #1a232f;
+
+  /* ---- Engraved rules --------------------------------------------- */
+  --rule-faint: #151d26;
+  --rule: #1d2733;
+  --rule-strong: #2a3646;
+  /* The bevel: a hairline catch-light on top, shadow beneath. This is what
+     makes a face read as milled metal rather than a flat div. */
+  --bevel-light: rgba(255, 255, 255, 0.045);
+  --bevel-dark: rgba(0, 0, 0, 0.45);
+
+  /* ---- Ink --------------------------------------------------------- */
+  --ink-bright: #e6ecf4;
+  --ink: #b2c0d1;
+  --ink-dim: #78879b;
+  --ink-faint: #4e5c6e;
+  --ink-ghost: #313d4c;       /* unlit legend text on a dark plate */
+
+  /* ---- Status lamps ------------------------------------------------ */
+  /* Borrowed intact from cockpit annunciator convention. Do not add a
+     fifth. Do not use these for decoration — only for state. */
+  --nominal: #4ed89f;         /* green  — engaged, running, healthy */
+  --advisory: #46c9e2;        /* cyan   — advisory, informational, primary */
+  --caution: #f0b429;         /* amber  — caution, due soon, attention */
+  --warning: #ff5f45;         /* red    — warning, overdue, hard stop */
+
+  /* ---- Per-channel identity accents (branding/idle) ---------------- */
+  --accent-eyes: #14b8a6;     /* cool cyan-teal */
+  --accent-move: #a855f7;     /* violet / magenta */
+  --accent-fatigue: #f97316;  /* warm amber-orange */
+  --accent-focus: #10b981;    /* emerald-lime */
+  --accent-battery: #3b82f6;  /* blue */
+
+  --nominal-lit: rgba(78, 216, 159, 0.13);
+  --advisory-lit: rgba(70, 201, 226, 0.13);
+  --caution-lit: rgba(240, 180, 41, 0.13);
+  --warning-lit: rgba(255, 95, 69, 0.13);
+
+  --nominal-edge: rgba(78, 216, 159, 0.42);
+  --advisory-edge: rgba(70, 201, 226, 0.42);
+  --caution-edge: rgba(240, 180, 41, 0.42);
+  --warning-edge: rgba(255, 95, 69, 0.42);
+
+  /* ---- Type -------------------------------------------------------- */
+  /* Barlow: a low-contrast grotesk drawn from Californian highway and
+     public signage — the same lineage as panel legends. Condensed carries
+     the engraved micro-labels. JetBrains Mono is for measurement only:
+     timers, counts, readouts. Never for prose. */
+  --font-ui: "Barlow", system-ui, -apple-system, sans-serif;
+  --font-label: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+  --font-data: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+
+  --t-micro: 0.6875rem;   /* 11px — legends, engraved labels */
+  --t-small: 0.75rem;     /* 12px */
+  --t-body: 0.875rem;     /* 14px */
+  --t-lead: 1rem;         /* 16px */
+  --t-h3: 1.125rem;       /* 18px */
+  --t-h2: 1.375rem;       /* 22px */
+  --t-h1: 1.75rem;        /* 28px */
+  --t-readout: 2.75rem;   /* 44px — panel readouts */
+  --t-hero: 5rem;         /* 80px — overlay countdown */
+
+  --track-legend: 0.16em; /* engraved labels run wide */
+  --track-tight: -0.02em;
+
+  /* ---- Geometry ---------------------------------------------------- */
+  /* Panel hardware is barely rounded. Staying at 2–6px is what keeps this
+     from drifting into the rounded-2xl card look every dashboard ships. */
+  --r-xs: 2px;
+  --r-sm: 3px;
+  --r: 4px;
+  --r-md: 6px;
+  --r-lg: 10px;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --s-16: 64px;
+
+  /* ---- Elevation --------------------------------------------------- */
+  /* Panels use hairlines, never shadow. Shadow is reserved for things that
+     genuinely float above the panel: menus, the overlay card. */
+  --shadow-float: 0 12px 32px -8px rgba(0, 0, 0, 0.7), 0 2px 8px -2px rgba(0, 0, 0, 0.5);
+  --shadow-lift: 0 4px 14px -4px rgba(0, 0, 0, 0.6);
+
+  /* ---- Motion ------------------------------------------------------ */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-snap: 180ms;
+  --dur-fast: 140ms;
+  --dur: 200ms;
+  --dur-slow: 340ms;
+  --dur-breath: 4200ms;   /* the slow pulse of a lamp coming up */
+
+  /* ---- Layout ------------------------------------------------------ */
+  --rail-w: 60px;
+  --strip-h: 74px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-snap: 1ms;
+    --dur-fast: 1ms;
+    --dur: 1ms;
+    --dur-slow: 1ms;
+    --dur-breath: 1ms;
+  }
+}
+
+[data-accent="ember"] {
+  --accent-eyes: #f43f5e;     /* dusty rose / coral */
+  --accent-move: #f59e0b;     /* warm gold */
+  --accent-fatigue: #fb923c;  /* warm orange */
+  --accent-focus: #fb7185;    /* rose */
+  --accent-battery: #fca5a5;  /* warm red/pink */
+}
+
+[data-accent="tide"] {
+  --accent-eyes: #0ea5e9;     /* deep cyan / cerulean */
+  --accent-move: #3b82f6;     /* blue */
+  --accent-fatigue: #6366f1;  /* indigo */
+  --accent-focus: #14b8a6;    /* teal / sea green */
+  --accent-battery: #0284c7;  /* ocean blue */
+}

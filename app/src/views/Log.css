@@ -1,0 +1,127 @@
+.log-view {
+  padding: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.log-summary {
+  padding: var(--s-3) var(--s-4);
+  background: var(--panel-surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+}
+
+.log-summary__text {
+  font-size: var(--t-body);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.log-summary__text strong {
+  color: var(--ink-bright);
+  font-weight: 600;
+}
+
+.log-panel {
+  overflow-x: auto;
+}
+
+.log-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.log-table th {
+  padding: var(--s-3) var(--s-4);
+  background: var(--panel-recess);
+  border-bottom: 1px solid var(--rule-strong);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.log-row td {
+  padding: var(--s-3) var(--s-4);
+  font-size: var(--t-body);
+  color: var(--ink-bright);
+  border-bottom: 1px solid var(--rule-faint);
+  white-space: nowrap;
+}
+
+.log-cell--date {
+  color: var(--ink-dim);
+}
+
+.log-empty {
+  padding: var(--s-6);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.log-empty__note {
+  font-size: var(--t-body);
+  color: var(--ink-dim);
+  max-width: 420px;
+}
+
+/* ---- Focus sessions -------------------------------------------------- */
+
+.log-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-top: var(--s-8);
+  padding-bottom: var(--s-2);
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.log-section-head__count {
+  color: var(--ink-ghost);
+}
+
+.log-cell--process {
+  color: var(--ink-dim);
+  font-size: var(--t-small);
+}
+
+/* ---- Heatmap -------------------------------------------------------- */
+
+.heatmap-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-2);
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--s-1);
+}
+
+.heatmap-cell {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-sm);
+  transition: transform var(--dur-snap) var(--ease-spring);
+}
+
+.heatmap-cell:hover {
+  transform: scale(1.15);
+}
+
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.heatmap-swatches {
+  display: flex;
+  gap: var(--s-1);
+}

@@ -1,0 +1,164 @@
+.settings-view {
+  padding: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+
+.settings-loading {
+  padding: var(--s-6);
+  text-align: center;
+  color: var(--ink-faint);
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-saved {
+  color: var(--nominal);
+  background: var(--nominal-lit);
+  border: 1px solid var(--nominal-edge);
+  padding: var(--s-1) var(--s-3);
+  border-radius: var(--r-xs);
+  animation: fade-in var(--dur-fast) var(--ease);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.settings-section__head {
+  padding: var(--s-3) var(--s-4);
+  background: var(--panel-recess);
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.settings-section__body {
+  padding: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+
+/* ---- Privacy Note --------------------------------------------------- */
+
+.privacy-note {
+  padding: var(--s-3) var(--s-4);
+  background: var(--panel-recess);
+  border: 1px solid var(--rule-faint);
+  border-radius: var(--r-sm);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.privacy-note__title {
+  color: var(--advisory);
+}
+
+.privacy-note__text {
+  font-size: var(--t-small);
+  color: var(--ink-dim);
+  line-height: 1.4;
+}
+
+/* ---- Obsidian Vault Row --------------------------------------------- */
+
+.vault-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.vault-row__info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  min-width: 0;
+}
+
+.vault-row__path {
+  font-size: var(--t-body);
+  color: var(--ink-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vault-help {
+  font-size: var(--t-small);
+  color: var(--ink-faint);
+}
+
+/* ---- Theme Picker --------------------------------------------------- */
+
+.theme-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.theme-picker__options {
+  display: flex;
+  gap: var(--s-3);
+}
+
+.theme-swatch {
+  background: var(--panel-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  padding: var(--s-3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+
+.theme-swatch:hover {
+  background: var(--panel-hover);
+}
+
+.theme-swatch.is-active {
+  border-color: var(--advisory);
+  background: var(--advisory-lit);
+}
+
+.theme-swatch__colors {
+  display: flex;
+  gap: 2px;
+}
+
+.theme-swatch__color {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+[data-accent="instrument"] .theme-swatch__color:nth-child(1) { background: #14b8a6 !important; }
+[data-accent="instrument"] .theme-swatch__color:nth-child(2) { background: #a855f7 !important; }
+[data-accent="instrument"] .theme-swatch__color:nth-child(3) { background: #f97316 !important; }
+
+[data-accent="ember"] .theme-swatch__color:nth-child(1) { background: #f43f5e !important; }
+[data-accent="ember"] .theme-swatch__color:nth-child(2) { background: #f59e0b !important; }
+[data-accent="ember"] .theme-swatch__color:nth-child(3) { background: #fb923c !important; }
+
+[data-accent="tide"] .theme-swatch__color:nth-child(1) { background: #0ea5e9 !important; }
+[data-accent="tide"] .theme-swatch__color:nth-child(2) { background: #3b82f6 !important; }
+[data-accent="tide"] .theme-swatch__color:nth-child(3) { background: #6366f1 !important; }

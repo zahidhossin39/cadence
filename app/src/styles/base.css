@@ -1,0 +1,194 @@
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow-condensed/500.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--panel-base);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--t-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+}
+
+/* The overlay window is transparent; a painted body would defeat that. */
+body.is-overlay,
+body.is-overlay #root {
+  background: transparent;
+}
+
+h1,
+h2,
+h3,
+p,
+figure {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--t-h1);
+  font-weight: 600;
+  letter-spacing: var(--track-tight);
+  color: var(--ink-bright);
+}
+
+h2 {
+  font-size: var(--t-h2);
+  font-weight: 600;
+  letter-spacing: var(--track-tight);
+  color: var(--ink-bright);
+}
+
+h3 {
+  font-size: var(--t-h3);
+  font-weight: 600;
+  color: var(--ink-bright);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* One focus treatment for the whole app: a cyan advisory ring. */
+:focus-visible {
+  outline: 2px solid var(--advisory);
+  outline-offset: 2px;
+  border-radius: var(--r-xs);
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ---- The engraved legend --------------------------------------------
+   Uppercase condensed, wide tracking. This single class is what makes the
+   whole app read as a panel. Used for every label in the interface. */
+.legend {
+  font-family: var(--font-label);
+  font-size: var(--t-micro);
+  font-weight: 600;
+  letter-spacing: var(--track-legend);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  line-height: 1;
+}
+
+/* ---- Measurement type -----------------------------------------------
+   Mono here is not costume: every number it sets is a measured quantity,
+   and tabular figures stop readouts from jittering as they count down. */
+.readout {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  letter-spacing: -0.03em;
+}
+
+/* ---- Milled panel face ---------------------------------------------- */
+.panel,
+.card,
+.stat-card {
+  background: var(--panel-surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  animation: card-entrance 300ms var(--ease) backwards;
+}
+
+.panel-card:nth-child(1),
+.card:nth-child(1),
+.stat-card:nth-child(1) {
+  animation-delay: 0ms;
+}
+
+.panel-card:nth-child(2),
+.card:nth-child(2),
+.stat-card:nth-child(2) {
+  animation-delay: 70ms;
+}
+
+.panel-card:nth-child(3),
+.card:nth-child(3),
+.stat-card:nth-child(3) {
+  animation-delay: 140ms;
+}
+
+@keyframes card-entrance {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .card,
+  .stat-card {
+    animation: none !important;
+  }
+}
+
+.bevel {
+  box-shadow:
+    inset 0 1px 0 0 var(--bevel-light),
+    inset 0 -1px 0 0 var(--bevel-dark);
+}
+
+/* Thin scrollbars that read as part of the panel, not the OS. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--rule-strong);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 99px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-faint);
+  background-clip: content-box;
+}

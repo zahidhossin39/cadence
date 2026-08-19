@@ -1,0 +1,273 @@
+import { useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { Settings } from "../types";
+import { chime } from "../sound";
+import "./Overlay.css";
+
+export type Stage = "idle" | "glow" | "banner" | "dim" | "active";
+export type Channel = "eyes" | "move";
+
+type StagePayload = {
+  channel: Channel;
+  stage: Stage;
+  break_secs: number;
+  skips_left: number;
+  hard_lock: boolean;
+};
+
+/*
+  Specific instructions, not "take a break". A named micro-action gets acted
+  on; a generic prompt gets dismissed. They rotate so the surface never reads
+  like the same notification twice.
+*/
+const EYE_ACTIONS = [
+  "Look at the furthest thing you can see. Let your eyes go soft.",
+  "Blink slowly, ten times. Let each one close all the way.",
+  "Find a window. Rest on something past the glass.",
+  "Focus far, then near, then far again. Three times, unhurried.",
+];
+
+const MOVE_ACTIONS = [
+  "Stand up. Walk to the far side of the room and back.",
+  "Stand and roll your shoulders backward. Five slow circles.",
+  "Three chin tucks — draw your head straight back, hold two seconds.",
+  "Stand, reach overhead, and lean gently to each side.",
+  "Walk somewhere and get a glass of water.",
+];
+
+function pick(list: string[], seed: number) {
+  return list[Math.abs(seed) % list.length];
+}
+
+function clock(total: number) {
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+const TICKS = Array.from({ length: 21 });
+
+export function Overlay() {
+  const [stage, setStage] = useState<Stage>("idle");
+  const [channel, setChannel] = useState<Channel>("eyes");
+  const [total, setTotal] = useState(30);
+  const [left, setLeft] = useState(30);
+  const [skipsLeft, setSkipsLeft] = useState(3);
+  const [hardLock, setHardLock] = useState(false);
+  const [holding, setHolding] = useState(false);
+  const [seed] = useState(() => Math.floor(Math.random() * 1000));
+  const holdTimer = useRef<number | null>(null);
+
+  const [breatheText, setBreatheText] = useState("Breathe in");
+  const soundEnabled = useRef(true);
+  const prevStage = useRef<Stage>("idle");
+  const prevLeft = useRef(30);
+
+  useEffect(() => {
+    invoke<Settings>("get_settings")
+      .then((s) => {
+        soundEnabled.current = s.sound_enabled;
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (stage !== "active" || channel !== "eyes") return;
+    setBreatheText("Breathe in");
+    let isMounted = true;
+    let timeoutId: number;
+
+    function scheduleBreathe() {
+      if (!isMounted) return;
+      setBreatheText("Breathe in");
+      timeoutId = window.setTimeout(() => {
+        if (!isMounted) return;
+        setBreatheText("Breathe out");
+        timeoutId = window.setTimeout(scheduleBreathe, 6000);
+      }, 4000);
+    }
+
+    scheduleBreathe();
+    return () => {
+      isMounted = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [stage, channel]);
+
+  useEffect(() => {
+    if (stage === "active" && prevStage.current !== "active" && soundEnabled.current) {
+      chime("start");
+    }
+    prevStage.current = stage;
+  }, [stage]);
+
+  useEffect(() => {
+    if (stage === "active" && left === 0 && prevLeft.current > 0 && soundEnabled.current) {
+      chime("end");
+    }
+    prevLeft.current = left;
+  }, [stage, left]);
+
+  useEffect(() => {
+    document.body.classList.add("is-overlay");
+    return () => document.body.classList.remove("is-overlay");
+  }, []);
+
+  useEffect(() => {
+    function apply(p: StagePayload) {
+      setStage(p.stage);
+      setChannel(p.channel);
+      setSkipsLeft(p.skips_left);
+      setHardLock(p.hard_lock);
+      if (p.stage === "active") {
+        setTotal(p.break_secs);
+        setLeft(p.break_secs);
+      }
+    }
+
+    // This window is spawned partway through the escalation, so the event that
+    // created it has already fired by the time React mounts. Ask for the
+    // current stage once on mount, otherwise the glow and banner stages render
+    // as nothing at all.
+    invoke<StagePayload | null>("get_break_stage")
+      .then((p) => {
+        if (p) apply(p);
+      })
+      .catch(() => {});
+
+    const stop = listen<StagePayload>("break-stage", (e) => apply(e.payload));
+    return () => {
+      stop.then((fn) => fn());
+    };
+  }, []);
+
+  useEffect(() => {
+    if (stage !== "active") return;
+    const id = window.setInterval(() => {
+      setLeft((v) => Math.max(0, v - 1));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [stage]);
+
+  const canSkipOutright = skipsLeft > 0 && !hardLock;
+
+  function dismiss(force = false) {
+    invoke("skip_break", { channel, force }).catch(() => {});
+  }
+
+  function beginHold() {
+    if (hardLock || canSkipOutright) return;
+    setHolding(true);
+    holdTimer.current = window.setTimeout(() => dismiss(true), 3000);
+  }
+
+  function cancelHold() {
+    setHolding(false);
+    if (holdTimer.current) {
+      window.clearTimeout(holdTimer.current);
+      holdTimer.current = null;
+    }
+  }
+
+  useEffect(() => {
+    if (stage !== "active") return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (hardLock) return;
+      if (canSkipOutright) dismiss(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [stage, hardLock, canSkipOutright, channel]);
+
+  if (stage === "idle") return null;
+
+  const isMove = channel === "move";
+  const lamp = stage === "active" || stage === "dim" ? "warning" : "caution";
+  const action = isMove
+    ? pick(MOVE_ACTIONS, seed)
+    : pick(EYE_ACTIONS, seed);
+  const progress = total > 0 ? (total - left) / total : 0;
+
+  return (
+    <div className={`ov is-${stage}`} data-state={lamp}>
+      <div className="ov__glow" />
+      <div className="ov__veil" />
+
+      <div className="ov__banner">
+        <span className="ov__banner-pilot" />
+        <span className="ov__banner-text">
+          {isMove ? "Movement break" : "Eye rest"} coming up
+        </span>
+        <span className="ov__banner-note">at the next pause</span>
+      </div>
+
+      <div className="ov__card">
+        <div className="ov__head">
+          <span className="ov__legend">{isMove ? "Movement break" : "Eye rest"}</span>
+          <p className="ov__action">{action}</p>
+        </div>
+
+        {stage === "active" && channel === "eyes" && (
+          <div className="ov__pacer">
+            <svg className="ov__pacer-circle" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="48" />
+            </svg>
+            <span className="ov__pacer-text">{breatheText}</span>
+          </div>
+        )}
+
+        <span className="ov__count">{clock(left)}</span>
+
+        <div className="ov__gauge">
+          <div className="ov__gauge-track">
+            <div
+              className="ov__gauge-fill"
+              style={{ transform: `scaleX(${Math.min(1, Math.max(0, progress))})` }}
+            />
+          </div>
+          <div className="ov__gauge-ticks">
+            {TICKS.map((_, i) => (
+              <span key={i} className="ov__gauge-tick" />
+            ))}
+          </div>
+        </div>
+
+        <div className="ov__foot">
+          {hardLock ? (
+            <span className="ov__locked">
+              <span className="ov__banner-pilot" />
+              Hard lock on — this one runs to the end
+            </span>
+          ) : (
+            <>
+              <button
+                className="ov__dismiss"
+                onClick={canSkipOutright ? () => dismiss(false) : undefined}
+                onMouseDown={beginHold}
+                onMouseUp={cancelHold}
+                onMouseLeave={cancelHold}
+              >
+                <span className={`ov__hold ${holding ? "is-holding" : ""}`} />
+                <span className="ov__key">Esc</span>
+                <span className="ov__dismiss-label">
+                  {canSkipOutright ? "Skip this break" : "Hold to override"}
+                </span>
+              </button>
+              <p className="ov__budget">
+                {canSkipOutright ? (
+                  <>
+                    <strong>{skipsLeft}</strong> skip{skipsLeft === 1 ? "" : "s"} left today
+                  </>
+                ) : (
+                  <>Skips are spent for today. Hold for three seconds to override.</>
+                )}
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

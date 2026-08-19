@@ -1,0 +1,93 @@
+/*
+  The strip chart — a recessed well cut into the panel, with a continuous
+  trace of the working day running across it. This is the app's evidence
+  that it is watching something real rather than counting down a clock.
+*/
+
+.strip {
+  position: relative;
+  background: var(--panel-recess);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  box-shadow:
+    inset 0 1px 0 0 var(--bevel-dark),
+    inset 0 -1px 0 0 var(--bevel-light);
+  overflow: hidden;
+}
+
+.strip__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.strip__head {
+  position: absolute;
+  top: var(--s-3);
+  left: var(--s-4);
+  right: var(--s-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.strip__key {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+
+.strip__key-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.strip__swatch {
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ink-faint);
+}
+
+.strip__swatch[data-key="active"] {
+  background: var(--accent-focus, var(--advisory));
+}
+
+.strip__swatch[data-key="break"] {
+  background: var(--nominal);
+}
+
+.strip__swatch[data-key="away"] {
+  background: var(--rule-strong);
+}
+
+.strip__empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  text-align: center;
+  padding: var(--s-6);
+}
+
+.strip__empty-title {
+  font-family: var(--font-label);
+  font-size: var(--t-small);
+  font-weight: 600;
+  letter-spacing: var(--track-legend);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.strip__empty-note {
+  font-size: var(--t-small);
+  color: var(--ink-faint);
+  max-width: 42ch;
+}

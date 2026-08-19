@@ -1,0 +1,429 @@
+use chrono::Utc;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter};
+
+use crate::fatigue::{interval_scale, Fatigue, FatigueTracker};
+use crate::focus::{FocusSession, FocusTracker};
+use crate::overlay;
+use crate::store::{DayState, Settings, Storage};
+use crate::tasks::{check_and_apply_decay, Task};
+use crate::vault;
+use crate::win::{self, KeyEvent};
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum BreakStage {
+    Counting,
+    Due,
+    WaitingForSeam,
+    Glow,
+    Banner,
+    Dim,
+    Active,
+    Verifying,
+    Complete,
+    Skipped,
+}
+
+impl BreakStage {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            BreakStage::Counting => "counting",
+            BreakStage::Due => "due",
+            BreakStage::WaitingForSeam => "waiting_for_seam",
+            BreakStage::Glow => "glow",
+            BreakStage::Banner => "banner",
+            BreakStage::Dim => "dim",
+            BreakStage::Active => "active",
+            BreakStage::Verifying => "verifying",
+            BreakStage::Complete => "complete",
+            BreakStage::Skipped => "skipped",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct ChannelState {
+    pub stage: BreakStage,
+    pub seconds_remaining: u64,
+    pub total_stage_secs: u64,
+    pub waiting_seam_elapsed: u64,
+    pub active_idle_secs_above_3: u64,
+    pub active_total_secs: u64,
+    pub last_process_when_due: Option<String>,
+}
+
+impl ChannelState {
+    pub fn new(interval_secs: u64) -> Self {
+        Self {
+            stage: BreakStage::Counting,
+            seconds_remaining: interval_secs,
+            total_stage_secs: interval_secs,
+            waiting_seam_elapsed: 0,
+            active_idle_secs_above_3: 0,
+            active_total_secs: 0,
+            last_process_when_due: None,
+        }
+    }
+}
+
+pub struct EngineState {
+    pub storage: Storage,
+    pub settings: Settings,
+    pub day_state: DayState,
+    pub days_history: HashMap<String, DayState>,
+    pub tasks: Vec<Task>,
+    pub focus_tracker: FocusTracker,
+    pub fatigue_tracker: FatigueTracker,
+    pub eyes_state: ChannelState,
+    pub move_state: ChannelState,
+    pub current_sit_secs: u64,
+    pub is_away: bool,
+    pub away_secs: u64,
+    pub last_fatigue: Fatigue,
+}
+
+pub type SharedEngineState = Arc<Mutex<EngineState>>;
+
+#[derive(Serialize, Clone)]
+pub struct ChannelSnapshot {
+    pub phase: &'static str,
+    pub seconds_remaining: u64,
+}
+
+#[derive(Serialize, Clone)]
+pub struct LiveSnapshot {
+    pub eyes_channel: ChannelSnapshot,
+    pub move_channel: ChannelSnapshot,
+    pub idle_secs: u64,
+    pub active_process: Option<String>,
+    pub fatigue: Fatigue,
+    pub battery: f32,
+    pub day_state: DayState,
+    pub focus_session: Option<FocusSession>,
+}
+
+#[derive(Serialize, Clone)]
+pub struct BreakStagePayload {
+    pub channel: &'static str,
+    pub stage: &'static str,
+    pub break_secs: u64,
+    pub skips_left: u32,
+    pub hard_lock: bool,
+}
+
+#[derive(Serialize, Clone)]
+pub struct BreakEndedPayload {
+    pub channel: &'static str,
+    pub verified: bool,
+    pub skipped: bool,
+}
+
+/// Reads what is already on disk before writing so that focus sessions, which
+/// are appended by a different code path, survive the write — and folds today's
+/// live counters in, so a restart or reboot mid-day does not lose them.
+fn persist(st: &mut EngineState) {
+    let mut data = st.storage.load_state();
+    data.days = st.days_history.clone();
+    data.days
+        .insert(st.day_state.date.clone(), st.day_state.clone());
+    st.storage.save_state(&data);
+}
+
+pub fn start_engine(
+    app: AppHandle,
+    state: SharedEngineState,
+    key_rx: Receiver<KeyEvent>,
+) {
+    thread::spawn(move || {
+        let mut ticks: u64 = 0;
+        loop {
+            thread::sleep(Duration::from_secs(1));
+            ticks += 1;
+
+            while let Ok(key_event) = key_rx.try_recv() {
+                if let Ok(mut s) = state.lock() {
+                    s.fatigue_tracker.push(key_event);
+                }
+            }
+
+            let idle = win::idle_secs();
+            let active_win = win::active_window();
+            let active_process = active_win.as_ref().map(|w| w.process.clone());
+
+            let mut state_guard = state.lock().unwrap();
+            let st = &mut *state_guard;
+            let today = Utc::now().format("%Y-%m-%d").to_string();
+
+            if st.day_state.date != today {
+                let prev_date = st.day_state.date.clone();
+                let prev_day = st.day_state.clone();
+                st.days_history.insert(prev_date, prev_day);
+                st.day_state = DayState::new(today.clone());
+                persist(st);
+            }
+
+            let fatigue = st.fatigue_tracker.compute();
+            st.last_fatigue = fatigue;
+            if fatigue.confident {
+                st.day_state.record_fatigue(fatigue.score);
+            }
+
+            let settings = st.settings.clone();
+            let skips_left = settings
+                .skip_budget_per_day
+                .saturating_sub(st.day_state.skips_used);
+
+            // Resetting break timers on user departure prevents redundant break prompts when returning.
+            if idle >= settings.idle_reset_secs {
+                if !st.is_away {
+                    st.is_away = true;
+                    st.away_secs = 0;
+                }
+                st.away_secs += 1;
+
+                st.current_sit_secs = 0;
+                st.eyes_state = ChannelState::new(settings.eye_interval_secs);
+                st.move_state = ChannelState::new(settings.move_interval_secs);
+
+                // Equality, not >=: away_secs climbs one per tick, so this credits
+                // the absence exactly once as it crosses the threshold rather than
+                // once every second for as long as the user stays away.
+                if st.away_secs == settings.move_break_secs {
+                    st.day_state.move_breaks_taken += 1;
+                    st.day_state.battery = (st.day_state.battery + 25.0).clamp(0.0, 100.0);
+                }
+
+                overlay::hide_overlays(&app);
+            } else {
+                if st.is_away {
+                    st.is_away = false;
+                    st.away_secs = 0;
+                }
+
+                st.current_sit_secs += 1;
+                st.day_state.active_secs += 1;
+                if st.current_sit_secs > st.day_state.longest_sit_secs {
+                    st.day_state.longest_sit_secs = st.current_sit_secs;
+                }
+
+                if st.focus_tracker.is_active() {
+                    st.focus_tracker.tick(active_process.as_deref());
+                    st.day_state.focus_secs += 1;
+                }
+
+                let sit_mins = (st.current_sit_secs / 60) as f32;
+                let drain_rate = 0.01 * (1.0 + sit_mins / 30.0);
+                st.day_state.battery = (st.day_state.battery - drain_rate).clamp(0.0, 100.0);
+
+                let eyes_due = tick_channel(
+                    &app,
+                    "eyes",
+                    &mut st.eyes_state,
+                    settings.eye_interval_secs,
+                    settings.eye_break_secs,
+                    &settings,
+                    idle,
+                    active_process.as_deref(),
+                    fatigue.score,
+                    &mut st.day_state.eye_breaks_taken,
+                    &mut st.day_state.eye_breaks_skipped,
+                    &mut st.day_state.battery,
+                    skips_left,
+                );
+
+                let move_due = tick_channel(
+                    &app,
+                    "move",
+                    &mut st.move_state,
+                    settings.move_interval_secs,
+                    settings.move_break_secs,
+                    &settings,
+                    idle,
+                    active_process.as_deref(),
+                    fatigue.score,
+                    &mut st.day_state.move_breaks_taken,
+                    &mut st.day_state.move_breaks_skipped,
+                    &mut st.day_state.battery,
+                    skips_left,
+                );
+
+                if eyes_due || move_due {
+                    st.current_sit_secs = 0;
+                }
+
+                check_and_apply_decay(&mut st.tasks, settings.task_decay_days);
+            }
+
+            // Both of these touch the disk, and the vault write lands inside the
+            // user's Obsidian folder where it would otherwise wake the file
+            // watcher once a second all day. Half-minute cadence is plenty for a
+            // day summary and keeps at most 30s of counters at risk on a crash.
+            if ticks % 30 == 0 {
+                persist(st);
+                let avg = st.day_state.fatigue_avg;
+                vault::write_day_summary(settings.vault_path.as_deref(), &st.day_state, avg);
+            }
+
+            let snapshot = LiveSnapshot {
+                eyes_channel: ChannelSnapshot {
+                    phase: st.eyes_state.stage.as_str(),
+                    seconds_remaining: st.eyes_state.seconds_remaining,
+                },
+                move_channel: ChannelSnapshot {
+                    phase: st.move_state.stage.as_str(),
+                    seconds_remaining: st.move_state.seconds_remaining,
+                },
+                idle_secs: idle,
+                active_process,
+                fatigue,
+                battery: st.day_state.battery,
+                day_state: st.day_state.clone(),
+                focus_session: st.focus_tracker.current().cloned(),
+            };
+
+            let _ = app.emit("tick", snapshot);
+        }
+    });
+}
+
+fn tick_channel(
+    app: &AppHandle,
+    channel_name: &'static str,
+    channel: &mut ChannelState,
+    base_interval: u64,
+    break_secs: u64,
+    settings: &Settings,
+    idle: u64,
+    current_process: Option<&str>,
+    fatigue_score: f32,
+    breaks_taken: &mut u32,
+    breaks_skipped: &mut u32,
+    battery: &mut f32,
+    skips_left: u32,
+) -> bool {
+    let mut verified_break_completed = false;
+
+    match channel.stage {
+        BreakStage::Counting => {
+            let interval = if settings.adaptive_fatigue {
+                (base_interval as f64 * interval_scale(fatigue_score)) as u64
+            } else {
+                base_interval
+            };
+            channel.total_stage_secs = interval;
+            if channel.seconds_remaining > interval {
+                channel.seconds_remaining = interval;
+            }
+            if channel.seconds_remaining > 0 {
+                channel.seconds_remaining -= 1;
+            }
+            if channel.seconds_remaining == 0 {
+                channel.stage = BreakStage::WaitingForSeam;
+                channel.waiting_seam_elapsed = 0;
+                channel.last_process_when_due = current_process.map(|s| s.to_string());
+            }
+        }
+        BreakStage::WaitingForSeam => {
+            if settings.dnd_when_fullscreen && crate::win::is_presenting() {
+                return false;
+            }
+
+            channel.waiting_seam_elapsed += 1;
+            let process_changed = match (&channel.last_process_when_due, current_process) {
+                (Some(old_p), Some(cur_p)) => old_p != cur_p,
+                _ => false,
+            };
+            let seam_found = idle >= settings.seam_typing_pause_secs || process_changed;
+
+            if seam_found || channel.waiting_seam_elapsed >= settings.seam_max_defer_secs {
+                transition_stage(app, channel_name, channel, BreakStage::Glow, settings.escalation_glow_secs, skips_left, settings.hard_lock);
+            }
+        }
+        BreakStage::Glow => {
+            if channel.seconds_remaining > 0 {
+                channel.seconds_remaining -= 1;
+            } else {
+                transition_stage(app, channel_name, channel, BreakStage::Banner, settings.escalation_banner_secs, skips_left, settings.hard_lock);
+            }
+        }
+        BreakStage::Banner => {
+            if channel.seconds_remaining > 0 {
+                channel.seconds_remaining -= 1;
+            } else {
+                transition_stage(app, channel_name, channel, BreakStage::Dim, settings.escalation_dim_secs, skips_left, settings.hard_lock);
+            }
+        }
+        BreakStage::Dim => {
+            if channel.seconds_remaining > 0 {
+                channel.seconds_remaining -= 1;
+            } else {
+                transition_stage(app, channel_name, channel, BreakStage::Active, break_secs, skips_left, settings.hard_lock);
+                channel.active_idle_secs_above_3 = 0;
+                channel.active_total_secs = break_secs;
+            }
+        }
+        BreakStage::Active => {
+            if idle > 3 {
+                channel.active_idle_secs_above_3 += 1;
+            }
+            if channel.seconds_remaining > 0 {
+                channel.seconds_remaining -= 1;
+            } else {
+                let is_verified = channel.active_idle_secs_above_3 >= (channel.active_total_secs * 8 / 10);
+                if is_verified {
+                    *breaks_taken += 1;
+                    *battery = (*battery + (break_secs as f32 * 0.5)).min(100.0);
+                    verified_break_completed = true;
+                } else {
+                    *breaks_skipped += 1;
+                }
+                let _ = app.emit(
+                    "break-ended",
+                    BreakEndedPayload {
+                        channel: channel_name,
+                        verified: is_verified,
+                        skipped: !is_verified,
+                    },
+                );
+                overlay::hide_overlays(app);
+                *channel = ChannelState::new(base_interval);
+            }
+        }
+        _ => {}
+    }
+
+    verified_break_completed
+}
+
+fn transition_stage(
+    app: &AppHandle,
+    channel_name: &'static str,
+    channel: &mut ChannelState,
+    next_stage: BreakStage,
+    duration: u64,
+    skips_left: u32,
+    hard_lock: bool,
+) {
+    channel.stage = next_stage;
+    channel.seconds_remaining = duration;
+    channel.total_stage_secs = duration;
+
+    let _ = app.emit(
+        "break-stage",
+        BreakStagePayload {
+            channel: channel_name,
+            stage: next_stage.as_str(),
+            break_secs: duration,
+            skips_left,
+            hard_lock,
+        },
+    );
+
+    overlay::show_overlays(app, next_stage.as_str());
+}

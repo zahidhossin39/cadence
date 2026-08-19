@@ -1,0 +1,422 @@
+/*
+  THE BREAK OVERLAY
+
+  Four stages, escalating. The first two are click-through and cost the user
+  nothing; the last two take the screen. Nothing here ever flashes, strobes,
+  or jumps to full brightness — this fires unannounced at hour eight in a dim
+  room, and a surface that slams bright is a surface that gets uninstalled.
+  Every stage moves toward darker, never brighter.
+*/
+
+.ov {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font-ui);
+}
+
+.ov[data-state="caution"] {
+  --lamp: var(--caution);
+  --lamp-edge: var(--caution-edge);
+  --lamp-lit: var(--caution-lit);
+}
+
+.ov[data-state="warning"] {
+  --lamp: var(--warning);
+  --lamp-edge: var(--warning-edge);
+  --lamp-lit: var(--warning-lit);
+}
+
+.ov[data-state="advisory"] {
+  --lamp: var(--advisory);
+  --lamp-edge: var(--advisory-edge);
+  --lamp-lit: var(--advisory-lit);
+}
+
+/* ---- Stage 1: glow --------------------------------------------------
+   A lamp coming up behind the edges of the screen. Peripheral by design —
+   it should register without pulling the eye off the work. */
+
+.ov__glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1400ms var(--ease);
+  box-shadow:
+    inset 0 0 0 1px var(--lamp-edge),
+    inset 0 0 90px -30px var(--lamp);
+}
+
+.ov.is-glow .ov__glow,
+.ov.is-banner .ov__glow,
+.ov.is-dim .ov__glow {
+  opacity: 0.75;
+  animation: ov-breathe 5200ms ease-in-out infinite;
+}
+
+@keyframes ov-breathe {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+/* ---- Stage 2: banner ------------------------------------------------ */
+
+.ov__banner {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  padding: 10px var(--s-4) 10px var(--s-3);
+  background: var(--panel-surface);
+  border: 1px solid var(--rule-strong);
+  border-top: 1px solid var(--lamp-edge);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-float);
+  transform: translate(-50%, -14px);
+  opacity: 0;
+  transition:
+    opacity var(--dur-slow) var(--ease),
+    transform var(--dur-slow) var(--ease);
+}
+
+.ov.is-banner .ov__banner,
+.ov.is-dim .ov__banner {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.ov__banner-pilot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lamp);
+  box-shadow: 0 0 8px 0 var(--lamp-edge);
+  flex: none;
+}
+
+.ov__banner-text {
+  font-size: var(--t-body);
+  color: var(--ink-bright);
+}
+
+.ov__banner-note {
+  font-family: var(--font-label);
+  font-size: var(--t-micro);
+  font-weight: 600;
+  letter-spacing: var(--track-legend);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* ---- Stage 3: dim ---------------------------------------------------
+   The screen loses light slowly. This is the warning shot, and it is the
+   stage that actually changes behavior — you feel the room dim. */
+
+.ov__veil {
+  position: absolute;
+  inset: 0;
+  background: var(--panel-void);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 3200ms var(--ease), backdrop-filter 3200ms var(--ease);
+}
+
+.ov.is-dim .ov__veil {
+  opacity: 0.42;
+}
+
+.ov.is-active .ov__veil {
+  opacity: 0.93;
+  /* The work stays faintly legible behind the break. Deliberate: this is a
+     pause, not a lockout, and seeing the page you left lowers the cost of
+     coming back to it. */
+  backdrop-filter: blur(18px) saturate(0.6);
+}
+
+/* ---- Stage 4: the break --------------------------------------------- */
+
+.ov__card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-8);
+  padding: var(--s-12);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 900ms var(--ease);
+}
+
+.ov.is-active .ov__card {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ov__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.ov__legend {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-family: var(--font-label);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--lamp);
+}
+
+.ov__legend::before,
+.ov__legend::after {
+  content: "";
+  width: 34px;
+  height: 1px;
+  background: var(--lamp-edge);
+}
+
+.ov__action {
+  max-width: 22ch;
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1.28;
+  letter-spacing: var(--track-tight);
+  text-align: center;
+  text-wrap: balance;
+  color: var(--ink-bright);
+}
+
+.ov__count {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  font-size: var(--t-hero);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  color: var(--ink-bright);
+}
+
+/* ---- Breathing pacer ------------------------------------------------ */
+
+.ov__pacer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  margin-bottom: var(--s-2);
+}
+
+.ov__pacer-circle {
+  width: 60px;
+  height: 60px;
+  fill: none;
+  stroke: var(--lamp-edge);
+  stroke-width: 2px;
+  opacity: 0.6;
+  animation: ov-pacer-scale 10s infinite;
+}
+
+.ov__pacer-text {
+  font-family: var(--font-label);
+  font-size: var(--t-micro);
+  font-weight: 500;
+  letter-spacing: var(--track-legend);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+@keyframes ov-pacer-scale {
+  0% { transform: scale(0.5); }
+  40% { transform: scale(1.2); }
+  100% { transform: scale(0.5); }
+}
+
+/* ---- The gauge ------------------------------------------------------
+   A graduated linear scale with real tick marks, not a progress ring. The
+   instrument this app is built from measures on a rule, and the ticks give
+   the eye something to read at a glance from across the room. */
+
+.ov__gauge {
+  position: relative;
+  width: min(420px, 60vw);
+  height: 26px;
+}
+
+.ov__gauge-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 11px;
+  height: 3px;
+  background: var(--rule);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.ov__gauge-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--lamp);
+  transform-origin: left center;
+  transition: transform 1s linear;
+}
+
+.ov__gauge-ticks {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+}
+
+.ov__gauge-tick {
+  width: 1px;
+  height: 9px;
+  background: var(--rule-strong);
+}
+
+.ov__gauge-tick:first-child,
+.ov__gauge-tick:last-child,
+.ov__gauge-tick:nth-child(5n + 1) {
+  height: 17px;
+  background: var(--ink-ghost);
+}
+
+/* ---- Dismiss --------------------------------------------------------- */
+
+.ov__foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 62px;
+}
+
+.ov__dismiss {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 9px var(--s-4);
+  background: var(--panel-raised);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r);
+  overflow: hidden;
+  transition:
+    border-color var(--dur) var(--ease),
+    background var(--dur) var(--ease);
+}
+
+.ov__dismiss:hover:not(:disabled) {
+  background: var(--panel-hover);
+  border-color: var(--ink-ghost);
+}
+
+.ov__dismiss:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ov__dismiss-label {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-label);
+  font-size: var(--t-micro);
+  font-weight: 600;
+  letter-spacing: var(--track-legend);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.ov__key {
+  position: relative;
+  z-index: 1;
+  padding: 2px 6px;
+  font-family: var(--font-data);
+  font-size: 0.625rem;
+  color: var(--ink-dim);
+  background: var(--panel-recess);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-xs);
+}
+
+/* Hold-to-dismiss, once the skip budget is spent: the fill is the hold. */
+.ov__hold {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  background: var(--lamp-lit);
+  border-right: 1px solid var(--lamp-edge);
+  transform: scaleX(0);
+  transform-origin: left center;
+  z-index: 0;
+}
+
+.ov__hold.is-holding {
+  transform: scaleX(1);
+  transition: transform 3s linear;
+}
+
+.ov__budget {
+  font-size: var(--t-small);
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+.ov__budget strong {
+  font-family: var(--font-data);
+  font-weight: 500;
+  color: var(--ink-dim);
+}
+
+.ov__locked {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-family: var(--font-label);
+  font-size: var(--t-micro);
+  font-weight: 600;
+  letter-spacing: var(--track-legend);
+  text-transform: uppercase;
+  color: var(--warning);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ov__glow,
+  .ov.is-glow .ov__glow,
+  .ov.is-banner .ov__glow,
+  .ov.is-dim .ov__glow {
+    animation: none;
+    opacity: 0.7;
+  }
+
+  .ov__veil,
+  .ov__card,
+  .ov__banner {
+    transition-duration: 1ms;
+  }
+
+  .ov__pacer-circle {
+    animation: none;
+    transform: scale(0.85);
+  }
+  .ov__pacer-text {
+    display: none;
+  }
+}

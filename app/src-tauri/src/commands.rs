@@ -1,0 +1,365 @@
+use chrono::Utc;
+use tauri::{AppHandle, Emitter, State};
+use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_dialog::DialogExt;
+
+use crate::engine::{
+    BreakEndedPayload, BreakStage, BreakStagePayload, ChannelSnapshot, ChannelState, LiveSnapshot,
+    SharedEngineState,
+};
+use crate::focus::FocusSession;
+use crate::overlay;
+use crate::store::{DayState, Settings};
+use crate::tasks::{activate_task, Task};
+
+#[tauri::command]
+pub fn get_snapshot(state: State<'_, SharedEngineState>) -> Result<LiveSnapshot, String> {
+    let s = state.lock().unwrap();
+    let idle = crate::win::idle_secs();
+    let active_win = crate::win::active_window();
+    let active_process = active_win.map(|w| w.process);
+
+    Ok(LiveSnapshot {
+        eyes_channel: ChannelSnapshot {
+            phase: s.eyes_state.stage.as_str(),
+            seconds_remaining: s.eyes_state.seconds_remaining,
+        },
+        move_channel: ChannelSnapshot {
+            phase: s.move_state.stage.as_str(),
+            seconds_remaining: s.move_state.seconds_remaining,
+        },
+        idle_secs: idle,
+        active_process,
+        fatigue: s.last_fatigue,
+        battery: s.day_state.battery,
+        day_state: s.day_state.clone(),
+        focus_session: s.focus_tracker.current().cloned(),
+    })
+}
+
+/// The overlay window is created mid-escalation, so it mounts after the
+/// break-stage event that spawned it has already been emitted. Without this it
+/// would sit blank until the next transition, which is why the glow and banner
+/// stages never appeared on screen.
+#[tauri::command]
+pub fn get_break_stage(
+    state: State<'_, SharedEngineState>,
+) -> Result<Option<BreakStagePayload>, String> {
+    let s = state.lock().unwrap();
+    let skips_left = s
+        .settings
+        .skip_budget_per_day
+        .saturating_sub(s.day_state.skips_used);
+
+    for (name, ch) in [("eyes", &s.eyes_state), ("move", &s.move_state)] {
+        if matches!(
+            ch.stage,
+            BreakStage::Glow | BreakStage::Banner | BreakStage::Dim | BreakStage::Active
+        ) {
+            let break_secs = if ch.stage == BreakStage::Active {
+                ch.seconds_remaining
+            } else if name == "eyes" {
+                s.settings.eye_break_secs
+            } else {
+                s.settings.move_break_secs
+            };
+            return Ok(Some(BreakStagePayload {
+                channel: name,
+                stage: ch.stage.as_str(),
+                break_secs,
+                skips_left,
+                hard_lock: s.settings.hard_lock,
+            }));
+        }
+    }
+    Ok(None)
+}
+
+#[tauri::command]
+pub fn get_settings(state: State<'_, SharedEngineState>) -> Result<Settings, String> {
+    let s = state.lock().unwrap();
+    Ok(s.settings.clone())
+}
+
+#[tauri::command]
+pub fn set_settings(
+    settings: Settings,
+    app: AppHandle,
+    state: State<'_, SharedEngineState>,
+) -> Result<(), String> {
+    // The autostart entry is OS state, not app state, so it has to be pushed
+    // every time the setting is saved — otherwise the toggle is a control that
+    // looks like it works and does nothing.
+    let launcher = app.autolaunch();
+    let _ = if settings.autostart {
+        launcher.enable()
+    } else {
+        launcher.disable()
+    };
+
+    let mut s = state.lock().unwrap();
+    s.storage.save_settings(&settings);
+    s.settings = settings;
+    Ok(())
+}
+
+/// Kept separate from set_settings so switching tabs does not drag the whole
+/// settings write (and the autostart syscall) along with it.
+#[tauri::command]
+pub fn set_last_view(view: String, state: State<'_, SharedEngineState>) -> Result<(), String> {
+    let mut s = state.lock().unwrap();
+    s.settings.last_view = view;
+    let settings = s.settings.clone();
+    s.storage.save_settings(&settings);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn skip_break(
+    channel: String,
+    force: Option<bool>,
+    app: AppHandle,
+    state: State<'_, SharedEngineState>,
+) -> Result<bool, String> {
+    let mut s = state.lock().unwrap();
+    let settings = s.settings.clone();
+
+    if settings.hard_lock {
+        return Ok(false);
+    }
+
+    // Once the day's budget is spent the break stops being one keystroke away:
+    // the overlay makes the user hold the control for three seconds and sends
+    // force, which is deliberate friction rather than a hard refusal.
+    let over_budget = s.day_state.skips_used >= settings.skip_budget_per_day;
+    if over_budget && !force.unwrap_or(false) {
+        return Ok(false);
+    }
+
+    s.day_state.skips_used += 1;
+
+    let (channel_name, is_eyes) = if channel.to_lowercase() == "eyes" {
+        ("eyes", true)
+    } else {
+        ("move", false)
+    };
+
+    if is_eyes {
+        s.day_state.eye_breaks_skipped += 1;
+        s.eyes_state = ChannelState::new(settings.eye_interval_secs);
+    } else {
+        s.day_state.move_breaks_skipped += 1;
+        s.move_state = ChannelState::new(settings.move_interval_secs);
+    }
+
+    overlay::hide_overlays(&app);
+
+    let _ = app.emit(
+        "break-ended",
+        BreakEndedPayload {
+            channel: channel_name,
+            verified: false,
+            skipped: true,
+        },
+    );
+
+    Ok(true)
+}
+
+pub fn take_break_now_impl(app: &AppHandle, state: &SharedEngineState, channel: &str) {
+    let payload = {
+        let mut s = state.lock().unwrap();
+        let settings = s.settings.clone();
+        let skips_left = settings
+            .skip_budget_per_day
+            .saturating_sub(s.day_state.skips_used);
+        let is_eyes = channel == "eyes";
+        let secs = if is_eyes {
+            settings.eye_break_secs
+        } else {
+            settings.move_break_secs
+        };
+
+        let ch = if is_eyes {
+            &mut s.eyes_state
+        } else {
+            &mut s.move_state
+        };
+        ch.stage = BreakStage::Active;
+        ch.seconds_remaining = secs;
+        ch.total_stage_secs = secs;
+        ch.active_idle_secs_above_3 = 0;
+        ch.active_total_secs = 0;
+
+        BreakStagePayload {
+            channel: if is_eyes { "eyes" } else { "move" },
+            stage: "active",
+            break_secs: secs,
+            skips_left,
+            hard_lock: settings.hard_lock,
+        }
+    };
+
+    overlay::show_overlays(app, "active");
+    let _ = app.emit("break-stage", payload);
+}
+
+#[tauri::command]
+pub fn take_break_now(
+    channel: String,
+    app: AppHandle,
+    state: State<'_, SharedEngineState>,
+) -> Result<(), String> {
+    take_break_now_impl(&app, &state, &channel.to_lowercase());
+    Ok(())
+}
+
+#[tauri::command]
+pub fn postpone_break(channel: String, state: State<'_, SharedEngineState>) -> Result<(), String> {
+    let mut s = state.lock().unwrap();
+    let is_eyes = channel.to_lowercase() == "eyes";
+    let defer_secs = s.settings.seam_max_defer_secs;
+
+    if is_eyes {
+        s.eyes_state.stage = BreakStage::Counting;
+        s.eyes_state.seconds_remaining = defer_secs;
+    } else {
+        s.move_state.stage = BreakStage::Counting;
+        s.move_state.seconds_remaining = defer_secs;
+    }
+    Ok(())
+}
+
+pub fn start_focus_impl(state: &SharedEngineState) -> FocusSession {
+    let mut s = state.lock().unwrap();
+    let task = s
+        .tasks
+        .iter()
+        .find(|t| t.active && !t.done && !t.archived)
+        .map(|t| t.title.clone());
+    s.focus_tracker.start(task)
+}
+
+pub fn stop_focus_impl(state: &SharedEngineState) -> Option<u64> {
+    let mut s = state.lock().unwrap();
+    if let Some((session, suggested_break_mins)) = s.focus_tracker.stop() {
+        let mut state_data = s.storage.load_state();
+        state_data.focus_sessions.push(session);
+        s.storage.save_state(&state_data);
+        Some(suggested_break_mins)
+    } else {
+        None
+    }
+}
+
+pub fn toggle_focus_impl(state: &SharedEngineState) {
+    let is_active = state.lock().unwrap().focus_tracker.is_active();
+    if is_active {
+        let _ = stop_focus_impl(state);
+    } else {
+        start_focus_impl(state);
+    }
+}
+
+#[tauri::command]
+pub fn start_focus(state: State<'_, SharedEngineState>) -> Result<FocusSession, String> {
+    Ok(start_focus_impl(&state))
+}
+
+#[tauri::command]
+pub fn stop_focus(state: State<'_, SharedEngineState>) -> Result<u64, String> {
+    stop_focus_impl(&state).ok_or_else(|| "No active focus session".to_string())
+}
+
+#[tauri::command]
+pub fn get_focus_sessions(
+    limit: u32,
+    state: State<'_, SharedEngineState>,
+) -> Result<Vec<FocusSession>, String> {
+    let s = state.lock().unwrap();
+    let mut sessions = s.storage.load_state().focus_sessions;
+    sessions.reverse();
+    sessions.truncate(limit as usize);
+    Ok(sessions)
+}
+
+#[tauri::command]
+pub fn list_tasks(state: State<'_, SharedEngineState>) -> Result<Vec<Task>, String> {
+    let s = state.lock().unwrap();
+    Ok(s.tasks.clone())
+}
+
+#[tauri::command]
+pub fn add_task(title: String, state: State<'_, SharedEngineState>) -> Result<Task, String> {
+    let mut s = state.lock().unwrap();
+    let task = Task::new(title);
+    s.tasks.push(task.clone());
+    s.storage.save_tasks(&s.tasks);
+    Ok(task)
+}
+
+#[tauri::command]
+pub fn toggle_task_active(id: String, state: State<'_, SharedEngineState>) -> Result<Task, String> {
+    let mut s = state.lock().unwrap();
+    let settings = s.settings.clone();
+    let updated = activate_task(&mut s.tasks, &id, &settings)?;
+    s.storage.save_tasks(&s.tasks);
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn complete_task(id: String, state: State<'_, SharedEngineState>) -> Result<Task, String> {
+    let mut s = state.lock().unwrap();
+    let target = s
+        .tasks
+        .iter_mut()
+        .find(|t| t.id == id)
+        .ok_or_else(|| "Task not found".to_string())?;
+
+    target.done = true;
+    target.done_at = Some(Utc::now().to_rfc3339());
+    target.active = false;
+    target.touched = Utc::now().to_rfc3339();
+    let res = target.clone();
+    s.storage.save_tasks(&s.tasks);
+    Ok(res)
+}
+
+#[tauri::command]
+pub fn delete_task(id: String, state: State<'_, SharedEngineState>) -> Result<(), String> {
+    let mut s = state.lock().unwrap();
+    s.tasks.retain(|t| t.id != id);
+    s.storage.save_tasks(&s.tasks);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_vault_path(path: Option<String>, state: State<'_, SharedEngineState>) -> Result<(), String> {
+    let mut s = state.lock().unwrap();
+    s.settings.vault_path = path;
+    s.storage.save_settings(&s.settings);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn pick_vault_folder(app: AppHandle) -> Result<Option<String>, String> {
+    let folder = app.dialog().file().blocking_pick_folder();
+    Ok(folder.map(|p| p.to_string()))
+}
+
+#[tauri::command]
+pub fn get_day_history(days: u32, state: State<'_, SharedEngineState>) -> Result<Vec<DayState>, String> {
+    let s = state.lock().unwrap();
+    // Today lives in both places once it has been persisted, so the stored copy
+    // is dropped in favour of the live one rather than listed twice.
+    let mut history: Vec<DayState> = s
+        .days_history
+        .values()
+        .filter(|d| d.date != s.day_state.date)
+        .cloned()
+        .collect();
+    history.push(s.day_state.clone());
+    history.sort_by(|a, b| b.date.cmp(&a.date));
+    history.truncate(days as usize);
+    Ok(history)
+}

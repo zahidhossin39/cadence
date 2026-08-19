@@ -1,0 +1,222 @@
+.tasks-view {
+  padding: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+
+/* ---- Input ---------------------------------------------------------- */
+
+.tasks-add {
+  display: flex;
+}
+
+.tasks-add__input {
+  width: 100%;
+  padding: var(--s-3) var(--s-4);
+  background: var(--panel-recess);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-sm);
+  color: var(--ink-bright);
+  font-size: var(--t-body);
+  outline: none;
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    background var(--dur-fast) var(--ease);
+}
+
+.tasks-add__input::placeholder {
+  font-family: var(--font-label);
+  font-size: var(--t-micro);
+  letter-spacing: var(--track-legend);
+  color: var(--ink-faint);
+}
+
+.tasks-add__input:hover {
+  border-color: var(--ink-faint);
+}
+
+.tasks-add__input:focus {
+  border-color: var(--advisory);
+  background: var(--panel-surface);
+}
+
+/* ---- Sections ------------------------------------------------------- */
+
+.tasks-section {
+  display: flex;
+  flex-direction: column;
+  background: var(--panel-surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.tasks-section__head {
+  padding: var(--s-3) var(--s-4);
+  background: var(--panel-recess);
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.tasks-wip-error {
+  padding: var(--s-2) var(--s-4);
+  color: var(--caution);
+  background: var(--caution-lit);
+  border-bottom: 1px solid var(--caution-edge);
+}
+
+/* ---- Rows ----------------------------------------------------------- */
+
+.tasks-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--rule-faint);
+  background: var(--panel-surface);
+  transition:
+    background var(--dur-fast) var(--ease),
+    opacity var(--dur-fast) var(--ease);
+}
+
+.task-row:last-child {
+  border-bottom: 0;
+}
+
+.task-row:hover {
+  background: var(--panel-hover);
+}
+
+.task-row:hover .task-row__actions {
+  opacity: 1;
+}
+
+/* Custom Checkbox Square Toggle */
+.task-row__check {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.task-row__check-box {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-xs);
+  background: var(--panel-recess);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    background var(--dur-fast) var(--ease);
+}
+
+.task-row__check:hover .task-row__check-box {
+  border-color: var(--advisory);
+  background: var(--panel-raised);
+}
+
+.task-row__title {
+  flex: 1;
+  font-size: var(--t-body);
+  color: var(--ink-bright);
+}
+
+.task-row__actions {
+  display: flex;
+  gap: var(--s-2);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.task-action {
+  padding: var(--s-1) var(--s-2);
+  background: var(--panel-recess);
+  border: 1px solid var(--rule-faint);
+  border-radius: var(--r-xs);
+  color: var(--ink-dim);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.task-action:hover {
+  background: var(--panel-raised);
+  border-color: var(--rule-strong);
+  color: var(--ink-bright);
+}
+
+.task-action--danger:hover {
+  border-color: var(--warning-edge);
+  color: var(--warning);
+}
+
+.tasks-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-6) var(--s-4);
+  text-align: center;
+  color: var(--ink-ghost);
+}
+
+.tasks-empty__note {
+  margin: 0;
+  max-width: 54ch;
+  font-size: var(--t-small);
+  line-height: 1.6;
+  color: var(--ink-faint);
+}
+
+/* ---- Faded Disclosure ----------------------------------------------- */
+
+.tasks-faded-disclosure {
+  background: var(--panel-surface);
+  border: 1px solid var(--rule-faint);
+  border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4);
+}
+
+.tasks-faded-summary {
+  cursor: pointer;
+  user-select: none;
+}
+
+.tasks-faded-explanation {
+  font-size: var(--t-small);
+  color: var(--ink-faint);
+  margin-top: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+
+.task-row.is-archived {
+  opacity: 0.45;
+}
+
+/* ---- Teaching Empty State ------------------------------------------- */
+
+.tasks-teaching-empty {
+  padding: var(--s-5);
+  background: var(--panel-surface);
+  border: 1px solid var(--rule-faint);
+  border-radius: var(--r-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.tasks-teaching-note {
+  font-size: var(--t-body);
+  color: var(--ink-dim);
+  line-height: 1.5;
+}
