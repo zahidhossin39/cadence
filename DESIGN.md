@@ -2,127 +2,79 @@
 
 The visual world, recorded from what was actually built.
 
-## Direction contract
+## Direction
 
-**THESIS.** A break app that reads like an instrument watching a system, not a
-timer counting down at you. It refuses the category default: a progress ring on
-a pastel card with a tomato somewhere.
+**Thesis.** A break app that feels like a calm room with the lights low:
+minimal, soft, alive. Every screen answers one question: what's the one next
+thing to do?
 
-**OWN-WORLD.** Aviation annunciator panel. Deep desaturated blue-black painted
-metal, engraved hairline rules, backlit legend plates, and a four-lamp status
-vocabulary lifted intact from cockpit convention — nominal, advisory, caution,
-warning. Barely-rounded geometry (2–10px) and condensed uppercase legends carry
-the identity with all content removed.
+**System.** Material Design 3, dark scheme. Every color is an M3 role
+(`--md-primary`, `--md-surface-container`, …); components never use raw hex.
+Tokens live in `app/src/styles/tokens.css`; shared components (buttons, cards,
+chips, state layers, type scale) live in `app/src/styles/base.css`.
 
-**STORY.** The user sees five live channels at once, understands which one needs
-them without reading a word, and trusts that the app is measuring something real
-rather than running a stopwatch.
-
-**FIRST VIEWPORT.** Left rail (60px, four destinations). Across the top, the
-annunciator strip — five backlit plates, dim when nominal, lit in their status
-color when they want attention. Below it, the day's activity trace cut into a
-recessed well. Under that, NEXT BREAK on the left with the countdown and its two
-controls, SESSION on the right with focus control and today's figures.
-
-**FORM.** Annunciator panel, chosen over a seismograph-trace world because a full
-app (tasks, log, settings) needs somewhere for everything to live, and over the
-category standard because the category standard is what gets uninstalled.
+**First viewport (Today).** An 88px M3 navigation rail (Today, Tasks, Journey,
+Settings, plus a search button for the command palette). A greeting with a
+one-line "next step" subtitle and a day-streak chip. A hero card with a slowly
+breathing ring counting down to whichever break lands first, two channel bars,
+and one filled action. A focus card beside it. Three stat cards (daily goal,
+focus today, energy) and the activity wave below.
 
 ## Color
 
-Strategy: **Restrained** — neutrals plus a semantic four-lamp vocabulary. The
-status colors are never decoration, never category coloring, never applied to
-inactive elements. Dark only; the physical scene is a developer at hour eight in
-a dim room next to a dark IDE, and a surface that goes bright is hostile there.
-
-| Role | Token | Value |
+| Role | Sage (default) | Meaning |
 |---|---|---|
-| Ground (app) | `--panel-base` | `#090d13` |
-| Panel face | `--panel-surface` | `#0e141c` |
-| Raised control | `--panel-raised` | `#141c26` |
-| Recessed well | `--panel-recess` | `#06090e` |
-| Overlay ground | `--panel-void` | `#04060a` |
-| Hairline | `--rule` | `#1d2733` |
-| Ink | `--ink` / `--ink-bright` | `#b2c0d1` / `#e6ecf4` |
-| Unlit legend | `--ink-ghost` | `#313d4c` |
-| Nominal (engaged) | `--nominal` | `#4ed89f` |
-| Advisory (primary) | `--advisory` | `#46c9e2` |
-| Caution | `--caution` | `#f0b429` |
-| Warning | `--warning` | `#ff5f45` |
+| Primary | `#7dd6c0` | Eyes, main actions |
+| Tertiary | `#ffb77c` | Movement, celebration, streak |
+| Focus (custom) | `#c6c0ff` | Focus sessions |
+| Secondary | `#b1ccc4` | Supporting UI, energy |
+| Surface | `#0e1513` → containers up to `#2f3634` | Tonal elevation |
+| Warning (fixed) | `#f3c96b` | "Due soon": gentle, never alarming |
 
-The ground is blue-black, never neutral grey and never `#000` — painted metal
-has a hue, and that is what separates this from a generic dark dashboard.
+Three themes share the same roles: Sage (`instrument`), Ember (`ember`) and
+Ocean (`tide`). The keys are kept because the backend persists them.
 
 ## Type
 
-One family plus one measurement face.
+One family: **Plus Jakarta Sans Variable**, on the M3 type scale (`.display-*`,
+`.headline-*`, `.title-*`, `.body-*`, `.label-*`). Sentence case everywhere:
+no uppercase micro-labels. Ticking numbers use `.num` (tabular figures).
 
-- `--font-ui`: **Barlow** — a low-contrast grotesk drawn from Californian
-  highway and public signage, the same lineage as panel legends.
-- `--font-label`: **Barlow Condensed** — every label in the app, uppercase at
-  `0.16em` tracking via `.legend`. This single class is the signature.
-- `--font-data`: **JetBrains Mono** — via `.readout`, with tabular figures.
-  Used only for measured quantities: timers, counts, scores. Not costume; every
-  number it sets is a measurement, and tabular figures stop readouts jittering
-  as they count.
+## Shape and space
 
-Fixed rem scale, ratio ~1.2: 11 / 12 / 14 / 16 / 18 / 22 / 28, plus 44 for panel
-readouts and 80 for the overlay countdown. All fonts are self-hosted via
-`@fontsource` — the app makes no network requests of any kind.
-
-## Geometry and elevation
-
-Radii stop at 10px (`--r-xs` 2 through `--r-lg` 10). Instrument hardware is
-barely rounded, and staying here is what keeps the app out of the rounded-2xl
-card look.
-
-Elevation is declared once per element. Panels use a 1px hairline border and no
-shadow. `--shadow-float` is reserved for things that genuinely float: the break
-banner and menus. `.bevel` adds the milled-metal catch-light (light top edge,
-dark bottom) where a face should read as machined.
-
-## Components
-
-- **`.lamp`** — the annunciator plate. Unlit: ghost text on a recessed face.
-  Lit: a gradient wash rising from the bottom edge (the lamp sits *behind* the
-  plate, so light throws upward), legend and pilot light in the status color, and
-  a 1px top edge in it. Caution and warning breathe on a 4.2s cycle — slow enough
-  to read as an instrument coming alive, never a notification flashing.
-- **`.strip`** — recessed well, canvas-drawn trace at device-pixel resolution so
-  the ruled hairlines stay crisp on HiDPI. Hour rules, break/away bands under the
-  trace, live now-cursor.
-- **`.ov`** — the break overlay. Four escalating stages, each moving *darker*,
-  never brighter. Edge glow (click-through) → banner (click-through) → veil dim →
-  full break. The veil uses `backdrop-filter: blur(18px)` so the work behind stays
-  faintly legible: deliberate, since seeing the page you left lowers the cost of
-  returning to it.
-- **Gauge, not ring** — the overlay measures on a graduated linear scale with
-  real tick marks. Progress rings standing in for content are banned here.
+M3 corner scale: 8px chips, 16px stat cards and list items, 28px main cards,
+pill buttons. 4dp spacing grid. Pages share a `.page` scaffold: 32px padding,
+24px vertical rhythm.
 
 ## Motion
 
-140–340ms on state transitions, `cubic-bezier(0.16, 1, 0.3, 1)`. Motion conveys
-state change only. Progress bars animate `transform: scaleX()` rather than
-`width`, because they tick every second for the whole working day and animating
-width would relayout on every frame.
+M3 easing (`--ease-standard`, `--ease-decelerate`, a light spring for
+playful moments). Purposeful motion only:
 
-`prefers-reduced-motion` collapses all durations to 1ms and flattens every
-breathing animation to a steady lamp. The overlay must never flash or strobe —
-it fires unannounced, full-screen, possibly at hour eight in a dim room.
+- The hero ring and the rail logo breathe on an 8s cycle (3s when a break is due).
+- Cards rise in with a short stagger. Views fade up on switch.
+- The nav pill, switches, theme checkmark and WIP dots spring.
+- Completing a task plays a check-and-slide before the row leaves.
+- Two ambient blobs drift behind the app very slowly.
 
-## Voice
+`prefers-reduced-motion` collapses all of it.
 
-Plain, direct, and never scolding. The app explains what it is doing and why in
-the user's terms: "Holding off until you pause. Interrupting mid-thought costs
-more than the break saves." Not "Signaling upcoming rest with ambient
-illumination wash."
+## Behavioural design
 
-Two hard copy rules:
-1. **No theme cosplay in functional labels.** The panel world lives in the
-   visuals, not in the button text.
-2. **No false certainty.** The eye-interval help text states outright that the
-   20-20-20 evidence is mixed. The product does not pretend settled medicine.
+Adapted ethically from the six-step "addictive app" framework:
 
-Empty states teach the mechanism rather than announcing absence. Nothing in the
-app is allowed to make the user feel behind — a recharging battery, never a
-breakable streak.
+- **Paved path:** the Today subtitle always names the single next step.
+- **Lazy thumb:** one filled primary action per card, steppers instead of
+  typing, and the command palette (Ctrl+K or the rail button).
+- **Slot machine:** each credited break shows a snackbar with a varied
+  thank-you, never the same one twice in a row.
+- **Piggy bank:** a day streak and a daily goal ring, value you build up.
+- Deliberately not used: the "bottomless pit". There's no endless feed; the app
+  wants you to leave it.
+
+## Break overlay
+
+Same four stages (glow → banner → dim → active), restyled: soft edge glow in
+the channel color, a pill banner, a tinted dimming veil, and a large ring
+countdown with a breathing orb during eye rests. It only ever gets darker,
+never brighter.

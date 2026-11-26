@@ -1,25 +1,29 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Icon } from "../components/Icon";
 import { DayState, FocusSession } from "../types";
 import "./Log.css";
 
-function formatHMM(seconds: number): string {
+function hm(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  return `${h}:${String(m).padStart(2, "0")}`;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function niceDate(key: string): string {
+  const d = new Date(`${key}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return key;
+  return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
 
 function shortWhen(iso: string): string {
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "--";
-  return d.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
+
+const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
 export function LogView() {
   const [history, setHistory] = useState<DayState[]>([]);
@@ -27,166 +31,170 @@ export function LogView() {
 
   useEffect(() => {
     invoke<DayState[]>("get_day_history", { days: 30 })
-      .then((data) => {
-        if (Array.isArray(data)) setHistory(data);
-      })
+      .then((d) => Array.isArray(d) && setHistory(d))
       .catch(() => {});
     invoke<FocusSession[]>("get_focus_sessions", { limit: 20 })
-      .then((data) => {
-        if (Array.isArray(data)) setSessions(data);
-      })
+      .then((d) => Array.isArray(d) && setSessions(d))
       .catch(() => {});
   }, []);
 
-  const totalEyeTaken = history.reduce((acc, d) => acc + d.eye_breaks_taken, 0);
-  const totalMoveTaken = history.reduce((acc, d) => acc + d.move_breaks_taken, 0);
-  const totalFocusSecs = history.reduce((acc, d) => acc + d.focus_secs, 0);
-  const totalFocusHours = (totalFocusSecs / 3600).toFixed(1);
+  const eyeTaken = history.reduce((a, d) => a + d.eye_breaks_taken, 0);
+  const moveTaken = history.reduce((a, d) => a + d.move_breaks_taken, 0);
+  const focusSecs = history.reduce((a, d) => a + d.focus_secs, 0);
+  const activeDays = history.filter((d) => d.eye_breaks_taken + d.move_breaks_taken > 0).length;
 
-  // Day keys are minted UTC-side by the engine, so the grid has to be built in
-  // UTC too — local date parts would slide the cells off by one for most of the
-  // day anywhere east of Greenwich.
-  const last28Days = Array.from({ length: 28 }, (_, i) => {
+  // Day keys are minted UTC-side by the engine, so the grid is built in UTC
+  // too, or cells slide by one for most of the day east of Greenwich.
+  // Grid ends on today and starts on a Monday so columns line up as weeks.
+  const today = new Date();
+  const todayIdx = (today.getUTCDay() + 6) % 7; // Monday = 0
+  const cellCount = 21 + todayIdx + 1;
+  const cells = Array.from({ length: cellCount }, (_, i) => {
     const d = new Date();
-    d.setUTCDate(d.getUTCDate() - (27 - i));
+    d.setUTCDate(d.getUTCDate() - (cellCount - 1 - i));
     return d.toISOString().slice(0, 10);
   });
 
-  return (
-    <div className="log-view">
-      <div className="log-summary">
-        <p className="log-summary__text">
-          {history.length === 0 ? (
-            <>One row lands here per day. Nothing to show yet.</>
-          ) : (
-            <>
-              Across {history.length} day{history.length === 1 ? "" : "s"}, you took{" "}
-              <strong>{totalEyeTaken}</strong> eye rest
-              {totalEyeTaken === 1 ? "" : "s"} and <strong>{totalMoveTaken}</strong>{" "}
-              movement break{totalMoveTaken === 1 ? "" : "s"}, over{" "}
-              <strong>{totalFocusHours}</strong> hours of focus.
-            </>
-          )}
-        </p>
-      </div>
+  const sorted = [...history].sort((a, b) => b.date.localeCompare(a.date));
 
-      <div className="heatmap-wrapper">
-        <div className="heatmap-grid">
-          {last28Days.map((date) => {
+  return (
+    <div className="page journey">
+      <header className="page__header rise">
+        <div>
+          <h1 className="headline-m page__title">Journey</h1>
+          <p className="body-l page__subtitle">
+            {history.length === 0
+              ? "Your story starts today. Each day adds a little more here."
+              : `${activeDays} of the last ${history.length} days had at least one break. Not a score, just a pattern.`}
+          </p>
+        </div>
+      </header>
+
+      <section className="journey__stats">
+        <article className="card big-stat rise">
+          <span className="big-stat__icon" data-tone="primary"><Icon name="eye" size={20} /></span>
+          <span className="headline-l num">{eyeTaken}</span>
+          <span className="body-m muted">eye rests</span>
+        </article>
+        <article className="card big-stat rise">
+          <span className="big-stat__icon" data-tone="tertiary"><Icon name="move" size={20} /></span>
+          <span className="headline-l num">{moveTaken}</span>
+          <span className="body-m muted">movement breaks</span>
+        </article>
+        <article className="card big-stat rise">
+          <span className="big-stat__icon" data-tone="focus"><Icon name="focus" size={20} /></span>
+          <span className="headline-l num">{(focusSecs / 3600).toFixed(1)}h</span>
+          <span className="body-m muted">deep focus</span>
+        </article>
+      </section>
+
+      <section className="card calendar rise">
+        <header className="calendar__head">
+          <div>
+            <h2 className="title-m">Last 4 weeks</h2>
+            <p className="body-s muted">Brighter days are days you took more of your breaks.</p>
+          </div>
+          <div className="calendar__legend label-s muted">
+            Less
+            <span className="calendar__cell" style={{ opacity: 0.25 }} data-on="true" />
+            <span className="calendar__cell" style={{ opacity: 0.6 }} data-on="true" />
+            <span className="calendar__cell" data-on="true" />
+            More
+          </div>
+        </header>
+        <div className="calendar__grid">
+          {WEEKDAYS.map((d, i) => (
+            <span key={`h${i}`} className="calendar__weekday label-s muted">{d}</span>
+          ))}
+          {cells.map((date, i) => {
             const data = history.find((h) => h.date === date);
             const taken = data ? data.eye_breaks_taken + data.move_breaks_taken : 0;
             const skipped = data ? data.eye_breaks_skipped + data.move_breaks_skipped : 0;
-            const hasData = !!data;
             const ratio = taken + skipped > 0 ? taken / (taken + skipped) : 0;
-            const opacity = hasData ? 0.15 + 0.85 * ratio : 1;
-            const backgroundColor = hasData ? "var(--nominal)" : "var(--rule-faint)";
-
+            const on = taken > 0;
+            const isToday = i === cells.length - 1;
             return (
-              <div
+              <span
                 key={date}
-                className="heatmap-cell"
-                style={{ backgroundColor, opacity }}
-                title={`${date}: ${taken} taken, ${skipped} skipped`}
+                className={`calendar__cell ${isToday ? "is-today" : ""}`}
+                data-on={on}
+                style={{ opacity: on ? 0.3 + 0.7 * ratio : undefined, animationDelay: `${i * 12}ms` }}
+                title={`${niceDate(date)}: ${taken} taken, ${skipped} skipped`}
               />
             );
           })}
         </div>
-        <div className="heatmap-legend">
-          <span className="legend">Less</span>
-          <div className="heatmap-swatches">
-            <div className="heatmap-cell" style={{ backgroundColor: "var(--nominal)", opacity: 0.15 }} />
-            <div className="heatmap-cell" style={{ backgroundColor: "var(--nominal)", opacity: 0.57 }} />
-            <div className="heatmap-cell" style={{ backgroundColor: "var(--nominal)", opacity: 1.0 }} />
-          </div>
-          <span className="legend">More</span>
-        </div>
-      </div>
+      </section>
 
-      <div className="log-panel panel">
-        <table className="log-table">
-          <thead>
-            <tr>
-              <th className="legend">DATE</th>
-              <th className="legend">EYE (TAKEN/SKIPPED)</th>
-              <th className="legend">MOVE (TAKEN/SKIPPED)</th>
-              <th className="legend">FOCUS (H:MM)</th>
-              <th className="legend">LONGEST SIT (H:MM)</th>
-              <th className="legend">BATTERY</th>
-            </tr>
-          </thead>
-          <tbody>
-            {history.map((row) => (
-              <tr key={row.date} className="log-row">
-                <td className="readout log-cell--date">{row.date}</td>
-                <td className="readout">
-                  {row.eye_breaks_taken} / {row.eye_breaks_skipped}
-                </td>
-                <td className="readout">
-                  {row.move_breaks_taken} / {row.move_breaks_skipped}
-                </td>
-                <td className="readout">{formatHMM(row.focus_secs)}</td>
-                <td className="readout">{formatHMM(row.longest_sit_secs)}</td>
-                <td className="readout">{Math.round(row.battery)}%</td>
-              </tr>
+      <section className="card list-card rise">
+        <h2 className="title-m list-card__title">Day by day</h2>
+        {sorted.length > 0 ? (
+          <ul className="day-list">
+            {sorted.map((d) => (
+              <li key={d.date} className="day">
+                <span className="title-s day__date">{niceDate(d.date)}</span>
+                <span className="day__pills">
+                  <span className="pill" data-tone="primary">
+                    <Icon name="eye" size={14} />
+                    <span className="num">{d.eye_breaks_taken}</span>
+                    {d.eye_breaks_skipped > 0 && <span className="pill__skip num">/{d.eye_breaks_skipped} skipped</span>}
+                  </span>
+                  <span className="pill" data-tone="tertiary">
+                    <Icon name="move" size={14} />
+                    <span className="num">{d.move_breaks_taken}</span>
+                    {d.move_breaks_skipped > 0 && <span className="pill__skip num">/{d.move_breaks_skipped} skipped</span>}
+                  </span>
+                  <span className="pill" data-tone="focus">
+                    <Icon name="focus" size={14} />
+                    <span className="num">{hm(d.focus_secs)}</span>
+                  </span>
+                </span>
+                <span className="body-s muted day__meta num">
+                  Longest sit {hm(d.longest_sit_secs)} · Energy {Math.round(d.battery)}%
+                </span>
+              </li>
             ))}
-          </tbody>
-        </table>
-
-        {history.length === 0 && (
-          <div className="log-empty">
-            <span className="legend">No days yet</span>
-            <p className="log-empty__note">
-              Your first row shows up tomorrow. Skipped breaks get counted the
-              same as taken ones &mdash; the point is seeing the pattern, not
-              scoring you on it.
-            </p>
-          </div>
-        )}
-      </div>
-
-      <div className="log-section-head">
-        <span className="legend">Focus sessions</span>
-        <span className="legend log-section-head__count">
-          {sessions.length > 0 ? `Last ${sessions.length}` : ""}
-        </span>
-      </div>
-
-      <div className="log-panel panel">
-        {sessions.length > 0 ? (
-          <table className="log-table">
-            <thead>
-              <tr>
-                <th className="legend">Started</th>
-                <th className="legend">Length</th>
-                <th className="legend">Mostly in</th>
-                <th className="legend">Task</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sessions.map((s) => (
-                <tr key={s.id} className="log-row">
-                  <td className="readout log-cell--date">{shortWhen(s.start)}</td>
-                  <td className="readout">{formatHMM(s.duration_secs)}</td>
-                  <td className="log-cell--process">
-                    {s.dominant_process ?? "—"}
-                  </td>
-                  <td className="log-cell--process">
-                    {s.task_title ?? "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          </ul>
         ) : (
-          <div className="log-empty">
-            <span className="legend">No sessions yet</span>
-            <p className="log-empty__note">
-              Start one from the panel. A session runs open-ended until you stop
-              it &mdash; the break it earns scales with how long you actually went.
+          <div className="empty">
+            <span className="empty__icon"><Icon name="journey" size={26} /></span>
+            <span className="title-s empty__title">No days yet</span>
+            <p className="body-m empty__text">
+              Your first day shows up tomorrow. Skips count the same as breaks here, because the point is the
+              pattern, not a grade.
             </p>
           </div>
         )}
-      </div>
+      </section>
+
+      <section className="card list-card rise">
+        <h2 className="title-m list-card__title">Focus sessions</h2>
+        {sessions.length > 0 ? (
+          <ul className="day-list">
+            {sessions.map((s) => (
+              <li key={s.id} className="session">
+                <span className="session__icon"><Icon name="focus" size={18} /></span>
+                <span className="session__main">
+                  <span className="title-s">{s.task_title ?? s.dominant_process ?? "Focus session"}</span>
+                  <span className="body-s muted">
+                    {shortWhen(s.start)}
+                    {s.task_title && s.dominant_process ? ` · mostly in ${s.dominant_process}` : ""}
+                  </span>
+                </span>
+                <span className="title-s num session__len">{hm(s.duration_secs)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="empty">
+            <span className="empty__icon"><Icon name="focus" size={26} /></span>
+            <span className="title-s empty__title">No sessions yet</span>
+            <p className="body-m empty__text">
+              Start one from Today. It runs until you stop it, and the break it earns grows with it.
+            </p>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

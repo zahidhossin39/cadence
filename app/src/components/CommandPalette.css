@@ -1,89 +1,105 @@
 .palette-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(4, 6, 10, 0.6); /* panel-void with opacity */
+  z-index: 100;
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding-top: 15vh;
-  z-index: 1000;
-  animation: palette-fade var(--dur) var(--ease-spring);
+  padding-top: 14vh;
+  background: var(--md-scrim);
+  animation: fade-in var(--dur-short) var(--ease-standard);
 }
 
-.palette-card {
-  width: 100%;
-  max-width: 480px;
-  background: var(--panel-surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-md);
-  box-shadow: var(--shadow-float);
-  display: flex;
-  flex-direction: column;
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+.palette {
+  width: min(560px, calc(100vw - 48px));
+  border-radius: var(--shape-xl);
+  background: var(--md-surface-container-high);
+  box-shadow: var(--elev-3);
   overflow: hidden;
-  animation: palette-scale var(--dur) var(--ease-spring);
+  animation: palette-in var(--dur-medium) var(--ease-decelerate);
 }
 
-.palette-input {
-  width: 100%;
-  padding: var(--s-4);
+@keyframes palette-in {
+  from { opacity: 0; transform: translateY(-12px) scale(0.98); }
+}
+
+.palette__search {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  height: 64px;
+  padding: 0 var(--sp-5);
+  color: var(--md-on-surface-variant);
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+
+.palette__input {
+  flex: 1;
+  height: 100%;
+  border: 0;
   background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--rule);
-  color: var(--ink-bright);
-  font-family: var(--font-ui);
-  font-size: var(--t-h3);
+  color: var(--md-on-surface);
   outline: none;
 }
 
-.palette-input::placeholder {
-  color: var(--ink-dim);
+.palette__input::placeholder { color: var(--md-on-surface-variant); }
+
+.palette__kbd {
+  padding: 2px 8px;
+  border-radius: var(--shape-xs);
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface-variant);
+  font-family: inherit;
 }
 
-.palette-list {
-  max-height: 300px;
+.palette__list {
+  max-height: 360px;
   overflow-y: auto;
-  padding: var(--s-2) 0;
+  padding: var(--sp-2);
 }
 
-.palette-item {
+.palette__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
   width: 100%;
+  height: 52px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--shape-lg);
   text-align: left;
-  padding: var(--s-3) var(--s-4);
-  background: transparent;
-  border: none;
-  border-left: 2px solid transparent;
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: var(--t-body);
-  cursor: pointer;
-  display: block;
+  color: var(--md-on-surface);
 }
 
-.palette-item.is-selected,
-.palette-item:hover {
-  background: var(--advisory-lit);
-  border-left-color: var(--advisory);
-  color: var(--ink-bright);
+.palette__item.is-selected {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
 }
 
-.palette-empty {
-  padding: var(--s-4);
+.palette__item-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--shape-md);
+  background: var(--md-surface-container-highest);
+  color: var(--md-primary);
+}
+
+.palette__item.is-selected .palette__item-icon {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+.palette__item-label { flex: 1; }
+
+.palette__empty {
+  padding: var(--sp-6);
   text-align: center;
-  color: var(--ink-dim);
 }
 
-@keyframes palette-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes palette-scale {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
+/* The whole bar is the field; a ring around the bare input looks broken. */
+.palette__input:focus-visible { outline: none; }

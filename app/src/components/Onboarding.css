@@ -1,115 +1,87 @@
 .onboarding-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(4, 6, 10, 0.8);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: var(--md-scrim);
+  animation: fade-in var(--dur-medium) var(--ease-standard);
 }
 
-.onboarding-card {
-  width: 100%;
-  max-width: 400px;
-  background: var(--panel-surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-md);
-  box-shadow: var(--shadow-float);
+.onboarding {
+  width: min(440px, calc(100vw - 48px));
+  padding: var(--sp-6);
+  border-radius: var(--shape-xl);
+  background: var(--md-surface-container-high);
+  box-shadow: var(--elev-3);
+  animation: dialog-in var(--dur-long) var(--ease-decelerate);
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+}
+
+.onboarding__step {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  align-items: center;
+  text-align: center;
+  gap: var(--sp-3);
+  min-height: 250px;
+  padding-top: var(--sp-2);
+  animation: step-in var(--dur-medium) var(--ease-decelerate);
 }
 
-.onboarding-content {
-  position: relative;
-  min-height: 180px;
-  padding: var(--s-6);
+@keyframes step-in {
+  from { opacity: 0; transform: translateX(16px); }
 }
 
-.onboarding-step {
-  position: absolute;
-  inset: 0;
-  padding: var(--s-6);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur) var(--ease);
+.onboarding__art {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  margin-bottom: var(--sp-3);
+  border-radius: 32px;
+  background: var(--tone-c);
+  color: var(--on-tone-c);
+  animation: art-in var(--dur-long) var(--ease-spring);
 }
 
-.onboarding-step.is-active {
-  opacity: 1;
-  pointer-events: auto;
+@keyframes art-in {
+  from { transform: scale(0.6) rotate(-8deg); }
 }
 
-.onboarding-title {
-  color: var(--ink-bright);
-  font-family: var(--font-ui);
-  font-size: var(--t-h2);
-  margin: 0 0 var(--s-3) 0;
-  font-weight: 500;
-}
+.onboarding__art[data-tone="primary"] { --tone-c: var(--md-primary-container); --on-tone-c: var(--md-on-primary-container); }
+.onboarding__art[data-tone="tertiary"] { --tone-c: var(--md-tertiary-container); --on-tone-c: var(--md-on-tertiary-container); }
+.onboarding__art[data-tone="focus"] { --tone-c: var(--md-focus-container); --on-tone-c: var(--md-on-focus-container); }
 
-.onboarding-text {
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: var(--t-body);
-  line-height: 1.5;
-  margin: 0;
-}
-
-.onboarding-footer {
+.onboarding__footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--s-4) var(--s-6);
-  border-top: 1px solid var(--rule);
-  background: var(--panel-recess);
+  margin-top: var(--sp-6);
 }
 
-.onboarding-dots {
+.onboarding__dots {
   display: flex;
-  gap: var(--s-2);
+  gap: 6px;
 }
 
-.onboarding-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ink-faint);
-  transition: background var(--dur) var(--ease);
+.onboarding__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--shape-full);
+  background: var(--md-outline-variant);
+  transition: width var(--dur-medium) var(--ease-spring), background-color var(--dur-medium) var(--ease-standard);
 }
 
-.onboarding-dot.is-active {
-  background: var(--ink-bright);
+.onboarding__dot.is-active {
+  width: 24px;
+  background: var(--md-primary);
 }
 
-.onboarding-actions {
+.onboarding__actions {
   display: flex;
-  gap: var(--s-2);
-}
-
-.onboarding-btn {
-  background: var(--panel-raised);
-  color: var(--ink-bright);
-  border: 1px solid var(--rule);
-  padding: var(--s-2) var(--s-4);
-  border-radius: var(--r);
-  font-family: var(--font-ui);
-  font-size: var(--t-body);
-  cursor: pointer;
-  transition: background var(--dur) var(--ease);
-}
-
-.onboarding-btn:hover {
-  background: var(--panel-hover);
-}
-
-.onboarding-btn--secondary {
-  background: transparent;
-  border-color: transparent;
-  color: var(--ink-dim);
-}
-
-.onboarding-btn--secondary:hover {
-  background: transparent;
-  color: var(--ink);
+  gap: var(--sp-2);
 }

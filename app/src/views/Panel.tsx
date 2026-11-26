@@ -1,56 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { StripChart, Sample } from "../components/StripChart";
-import { LiveSnapshot, Settings } from "../types";
+import { Ring } from "../components/Ring";
+import { Icon } from "../components/Icon";
+import { DayState, LiveSnapshot, Settings } from "../types";
 import "./Panel.css";
-
-type ProgressRingProps = {
-  value: number;
-  max: number;
-  color: string;
-  label: string;
-  readout: string | number;
-};
-
-function ProgressRing({ value, max, color, label, readout }: ProgressRingProps) {
-  const radius = 28;
-  const stroke = 6;
-  const normalizedRadius = radius - stroke * 0.5;
-  const circumference = normalizedRadius * 2 * Math.PI;
-  const clampedValue = Math.min(Math.max(value, 0), max);
-  const strokeDashoffset = circumference - (clampedValue / max) * circumference;
-
-  return (
-    <div className="progress-ring-container">
-      <div className="progress-ring">
-        <svg height="64" width="64">
-          <circle
-            stroke="var(--rule)"
-            fill="transparent"
-            strokeWidth={stroke}
-            r={normalizedRadius}
-            cx="32"
-            cy="32"
-          />
-          <circle
-            stroke={color}
-            fill="transparent"
-            strokeWidth={stroke}
-            strokeDasharray={`${circumference} ${circumference}`}
-            style={{ strokeDashoffset, transition: "stroke-dashoffset var(--dur-slow) var(--ease)" }}
-            strokeLinecap="round"
-            r={normalizedRadius}
-            cx="32"
-            cy="32"
-            transform="rotate(-90 32 32)"
-          />
-        </svg>
-        <div className="progress-ring__value readout">{readout}</div>
-      </div>
-      <div className="progress-ring__label legend">{label}</div>
-    </div>
-  );
-}
 
 type PanelViewProps = {
   snapshot: LiveSnapshot | null;
@@ -59,92 +13,132 @@ type PanelViewProps = {
   nowMinute: number;
 };
 
-function formatSeconds(total: number): string {
+function clock(total: number): string {
   const s = Math.max(0, Math.floor(total));
-  const hrs = Math.floor(s / 3600);
-  const mins = Math.floor((s % 3600) / 60);
-  const secs = s % 60;
-  if (hrs > 0) {
-    return `${hrs}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-  }
-  return `${mins}:${String(secs).padStart(2, "0")}`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+  return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
-function getPhaseExplanation(phase: string): string {
+function minutesWord(secs: number): string {
+  const m = Math.max(1, Math.round(secs / 60));
+  return `${m} min`;
+}
+
+function greeting(): string {
+  const h = new Date().getHours();
+  if (h < 5) return "Burning the midnight oil";
+  if (h < 12) return "Good morning";
+  if (h < 17) return "Good afternoon";
+  if (h < 21) return "Good evening";
+  return "Winding down";
+}
+
+const ESCALATING = ["due", "waiting_for_seam", "glow", "banner", "dim"];
+
+function phaseCopy(phase: string): { chip: string | null; text: string } {
   switch (phase) {
-    case "counting":
-      return "Counting while you work. The clock pauses on its own when you step away.";
     case "due":
-      return "This one's due. Looking for a good moment to say so.";
     case "waiting_for_seam":
-      return "Holding off until you pause. Interrupting mid-thought costs more than the break saves.";
+      return {
+        chip: "Due · waiting for a pause",
+        text: "Holding off until you pause, so it never cuts you off mid-thought.",
+      };
     case "glow":
-      return "The screen edge is lit as a heads-up. Nothing is taking over yet.";
     case "banner":
-      return "Showing a banner. Finish your line — there's still time.";
+      return {
+        chip: "Coming up",
+        text: "A gentle heads-up is on screen. Finish your line, there's still time.",
+      };
     case "dim":
-      return "The screen is dimming. The break starts in a few seconds.";
+      return { chip: "Starting now", text: "The screen is dimming. Let your shoulders drop." };
     case "active":
-      return "Break running. Credit only counts if you actually stop typing.";
+      return { chip: "On a break", text: "Step away. Credit counts once you actually stop typing." };
     case "verifying":
-      return "Checking whether you really took it.";
+      return { chip: "Checking", text: "Making sure you really took it." };
     default:
-      return "Watching your input to work out when a break will land well.";
+      return {
+        chip: null,
+        text: "Counting while you work. It pauses on its own when you step away.",
+      };
   }
 }
 
-function getPhaseTitle(phase: string, channelName: string): string {
-  if (phase === "active") return `${channelName} break running`;
-  if (phase === "due" || phase === "waiting_for_seam") return `${channelName} break due`;
-  if (phase === "glow" || phase === "banner" || phase === "dim") return `${channelName} break imminent`;
-  return `Next ${channelName.toLowerCase()} break`;
+/* Consecutive days (ending today, or yesterday if today has no break yet)
+   with at least one break taken. The streak is the "piggy bank": value you
+   build up and don't want to lose. */
+function streakDays(history: DayState[], takenToday: number): number {
+  const byDate = new Map(history.map((d) => [d.date, d.eye_breaks_taken + d.move_breaks_taken]));
+  const today = new Date().toISOString().slice(0, 10);
+  byDate.set(today, Math.max(byDate.get(today) ?? 0, takenToday));
+  let count = 0;
+  const d = new Date();
+  if ((byDate.get(today) ?? 0) === 0) d.setUTCDate(d.getUTCDate() - 1);
+  for (let i = 0; i < 365; i++) {
+    const key = d.toISOString().slice(0, 10);
+    if ((byDate.get(key) ?? 0) > 0) count++;
+    else break;
+    d.setUTCDate(d.getUTCDate() - 1);
+  }
+  return count;
 }
 
-export function PanelView({
-  snapshot,
-  settings,
-  samples,
-  nowMinute,
-}: PanelViewProps) {
-  const eyesRem = snapshot?.eyes_channel.seconds_remaining ?? 1200;
-  const moveRem = snapshot?.move_channel.seconds_remaining ?? 1800;
+export function PanelView({ snapshot, settings, samples, nowMinute }: PanelViewProps) {
+  const eyeInterval = settings?.eye_interval_secs ?? 1200;
+  const moveInterval = settings?.move_interval_secs ?? 1800;
+  const eyesRem = snapshot?.eyes_channel.seconds_remaining ?? eyeInterval;
+  const moveRem = snapshot?.move_channel.seconds_remaining ?? moveInterval;
+  const eyesPhase = snapshot?.eyes_channel.phase ?? "counting";
+  const movePhase = snapshot?.move_channel.phase ?? "counting";
 
-  // Eyes vs Move channel priority (whichever has fewer seconds remaining)
+  // Whichever break lands first owns the hero.
   const isEyeNext = eyesRem <= moveRem;
-  const dueChannelName = isEyeNext ? "EYES" : "MOVE";
-  const dueChannelKey = isEyeNext ? "eyes" : "move";
-  const dueRem = isEyeNext ? eyesRem : moveRem;
-  const duePhase = isEyeNext
-    ? snapshot?.eyes_channel.phase ?? "counting"
-    : snapshot?.move_channel.phase ?? "counting";
+  const nextKey = isEyeNext ? "eyes" : "move";
+  const nextName = isEyeNext ? "Eye rest" : "Movement break";
+  const nextRem = isEyeNext ? eyesRem : moveRem;
+  const nextInterval = isEyeNext ? eyeInterval : moveInterval;
+  const nextPhase = isEyeNext ? eyesPhase : movePhase;
+  const nextColor = isEyeNext ? "var(--md-primary)" : "var(--md-tertiary)";
+  const copy = phaseCopy(nextPhase);
+  const isUrgent = ESCALATING.includes(nextPhase) || nextPhase === "active";
 
   const focusSession = snapshot?.focus_session ?? null;
-  const dayState = snapshot?.day_state;
+  const day = snapshot?.day_state;
+  const taken = (day?.eye_breaks_taken ?? 0) + (day?.move_breaks_taken ?? 0);
+  const skipped = (day?.eye_breaks_skipped ?? 0) + (day?.move_breaks_skipped ?? 0);
+  const goal = settings?.daily_break_goal ?? 12;
+  const skipsLeft = Math.max(0, (settings?.skip_budget_per_day ?? 3) - (day?.skips_used ?? 0));
+  const focusSecs = day?.focus_secs ?? 0;
+  const battery = Math.round(snapshot?.battery ?? 100);
+  const fatigue = snapshot?.fatigue;
 
-  const totalBreaksTaken = (dayState?.eye_breaks_taken ?? 0) + (dayState?.move_breaks_taken ?? 0);
-  const totalBreaksSkipped = (dayState?.eye_breaks_skipped ?? 0) + (dayState?.move_breaks_skipped ?? 0);
-  const budget = settings?.skip_budget_per_day ?? 3;
-  const skipsLeft = Math.max(0, budget - (dayState?.skips_used ?? 0));
-  const longestSit = dayState?.longest_sit_secs ?? 0;
+  const [history, setHistory] = useState<DayState[]>([]);
+  const [lastSession, setLastSession] = useState<{ ran: number; suggested: number } | null>(null);
 
-  const [lastSession, setLastSession] = useState<{
-    ran: number;
-    suggested: number;
-  } | null>(null);
+  useEffect(() => {
+    invoke<DayState[]>("get_day_history", { days: 60 })
+      .then((d) => Array.isArray(d) && setHistory(d))
+      .catch(() => {});
+  }, []);
 
-  const handleTakeSuggested = () => {
-    invoke("take_break_now", { channel: "move" }).catch(() => {});
-    setLastSession(null);
-  };
+  const streak = streakDays(history, taken);
+
+  let rhythm = "Learning your rhythm";
+  if (fatigue?.confident) {
+    const f = fatigue.score;
+    rhythm = f >= 70 ? "Running low, rest soon" : f >= 40 ? "Getting a little tired" : "Fresh and steady";
+  }
+
+  const energyWord = battery >= 70 ? "Full tank" : battery >= 40 ? "Doing okay" : "Running low";
 
   const handleTakeNow = () => {
-    invoke("take_break_now", { channel: dueChannelKey }).catch(() => {});
+    invoke("take_break_now", { channel: nextKey }).catch(() => {});
   };
-
-  const handlePushPause = () => {
-    invoke("postpone_break", { channel: dueChannelKey }).catch(() => {});
+  const handleLater = () => {
+    invoke("postpone_break", { channel: nextKey }).catch(() => {});
   };
-
   const handleToggleFocus = () => {
     if (focusSession) {
       const ran = focusSession.duration_secs;
@@ -156,147 +150,228 @@ export function PanelView({
       invoke("start_focus").catch(() => {});
     }
   };
+  const handleTakeSuggested = () => {
+    invoke("take_break_now", { channel: "move" }).catch(() => {});
+    setLastSession(null);
+  };
+
+  // The one-line "paved path": always tell the user the single next thing.
+  const subtitle = isUrgent
+    ? `${nextName} is ready when you are.`
+    : taken === 0
+    ? `Your first ${nextName.toLowerCase()} is in ${minutesWord(nextRem)}. Easy start.`
+    : taken >= goal
+    ? `Daily goal reached. Everything from here is a bonus.`
+    : `${goal - taken} more break${goal - taken === 1 ? "" : "s"} to hit today's goal. Next one in ${minutesWord(nextRem)}.`;
 
   return (
-    <div className="panel-view">
-      <section className="panel-view__chart">
+    <div className="page today">
+      <header className="page__header rise">
+        <div>
+          <h1 className="headline-m page__title">{greeting()}</h1>
+          <p className="body-l page__subtitle">{subtitle}</p>
+        </div>
+        <div className="today__chips">
+          <span className={`chip chip--tonal streak ${streak > 0 ? "is-on" : ""}`} title="Days in a row with at least one break">
+            <Icon name="flame" size={16} filled={streak > 0} />
+            <span className="num">{streak}</span> day{streak === 1 ? "" : "s"} streak
+          </span>
+        </div>
+      </header>
+
+      <section className="today__top">
+        {/* ---- Hero: the next break ---------------------------------- */}
+        <article className={`card hero rise ${isUrgent ? "is-urgent" : ""}`} data-channel={nextKey}>
+          <div className="hero__ring">
+            <Ring
+              value={nextInterval > 0 ? 1 - nextRem / nextInterval : 0}
+              size={176}
+              stroke={12}
+              color={nextColor}
+              label={`${nextName} progress`}
+            >
+              <div className="hero__ring-inner">
+                <span className="hero__time num">{clock(nextRem)}</span>
+                <span className="label-m muted">until break</span>
+              </div>
+            </Ring>
+          </div>
+
+          <div className="hero__body">
+            <div className="hero__title-row">
+              <span className="hero__badge">
+                <Icon name={isEyeNext ? "eye" : "move"} size={18} />
+              </span>
+              <h2 className="title-l">{nextName}</h2>
+              {copy.chip && <span className="hero__phase label-m">{copy.chip}</span>}
+            </div>
+            <p className="body-m muted hero__text">{copy.text}</p>
+
+            <div className="hero__channels">
+              <ChannelRow
+                icon="eye"
+                name="Eyes"
+                rem={eyesRem}
+                interval={eyeInterval}
+                color="var(--md-primary)"
+              />
+              <ChannelRow
+                icon="move"
+                name="Move"
+                rem={moveRem}
+                interval={moveInterval}
+                color="var(--md-tertiary)"
+              />
+            </div>
+
+            <div className="hero__actions">
+              <button type="button" className="btn btn--filled btn--icon-lead state" onClick={handleTakeNow}>
+                <Icon name="coffee" size={18} />
+                Take a break now
+              </button>
+              <button type="button" className="btn btn--text state" onClick={handleLater}>
+                <Icon name="snooze" size={18} />
+                Later
+              </button>
+            </div>
+          </div>
+        </article>
+
+        {/* ---- Focus ------------------------------------------------- */}
+        <article className={`card focus rise ${focusSession ? "is-running" : ""}`}>
+          <div className="focus__head">
+            <span className="focus__icon">
+              <Icon name="focus" size={22} />
+            </span>
+            <div>
+              <h2 className="title-m">Deep focus</h2>
+              <p className="body-s focus__state">
+                {focusSession ? (
+                  <>
+                    <span className="focus__live" /> In the zone
+                  </>
+                ) : (
+                  "Ready when you are"
+                )}
+              </p>
+            </div>
+          </div>
+
+          {lastSession ? (
+            <div className="focus__done">
+              <p className="body-m">
+                You went <strong className="num">{clock(lastSession.ran)}</strong>. That earns about{" "}
+                <strong className="num">{lastSession.suggested} min</strong> away from the screen.
+              </p>
+              <div className="focus__done-actions">
+                <button type="button" className="btn btn--filled state" onClick={handleTakeSuggested}>
+                  Take it
+                </button>
+                <button type="button" className="btn btn--text state" onClick={() => setLastSession(null)}>
+                  Not now
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="focus__timer num">
+                {focusSession ? clock(focusSession.duration_secs) : "0:00"}
+              </div>
+              <p className="body-s muted focus__hint">
+                {focusSession
+                  ? "The longer you go, the bigger the break you earn."
+                  : "Open-ended. Stop whenever. Your break scales with it."}
+              </p>
+            </>
+          )}
+
+          <button
+            type="button"
+            className={`btn btn--lg btn--icon-lead state focus__toggle ${focusSession ? "is-stop" : ""}`}
+            onClick={handleToggleFocus}
+          >
+            <Icon name={focusSession ? "stop" : "play"} size={20} filled />
+            {focusSession ? "Finish session" : "Start focus"}
+          </button>
+        </article>
+      </section>
+
+      {/* ---- Today at a glance ---------------------------------------- */}
+      <section className="today__stats">
+        <article className="card stat rise">
+          <Ring value={goal > 0 ? taken / goal : 0} size={72} stroke={8} color="var(--md-primary)" label="Daily break goal">
+            <span className="title-m num">{taken}</span>
+          </Ring>
+          <div className="stat__body">
+            <span className="label-l">Daily goal</span>
+            <span className="body-m muted">
+              <span className="num">{taken}</span> of <span className="num">{goal}</span> breaks
+            </span>
+            <span className="body-s muted">
+              {skipped > 0 ? `${skipped} skipped · ` : ""}
+              {skipsLeft} skip{skipsLeft === 1 ? "" : "s"} left
+            </span>
+          </div>
+        </article>
+
+        <article className="card stat rise">
+          <Ring value={focusSecs / 14400} size={72} stroke={8} color="var(--md-focus)" label="Focus today">
+            <span className="title-m num">{(focusSecs / 3600).toFixed(1)}h</span>
+          </Ring>
+          <div className="stat__body">
+            <span className="label-l">Focus today</span>
+            <span className="body-m muted">
+              {focusSecs >= 14400 ? "Big day. Ease off soon." : `${Math.round((14400 - focusSecs) / 60)} min to 4h`}
+            </span>
+            <span className="body-s muted">Longest sit {clock(day?.longest_sit_secs ?? 0)}</span>
+          </div>
+        </article>
+
+        <article className="card stat rise">
+          <Ring value={battery / 100} size={72} stroke={8} color="var(--md-secondary)" label="Energy">
+            <span className="title-m num">{battery}%</span>
+          </Ring>
+          <div className="stat__body">
+            <span className="label-l">Energy</span>
+            <span className="body-m muted">{energyWord}</span>
+            <span className="body-s muted stat__rhythm">
+              <Icon name="keyboard" size={14} /> {rhythm}
+            </span>
+          </div>
+        </article>
+      </section>
+
+      <section className="card today__chart rise">
         <StripChart samples={samples} nowMinute={nowMinute} />
       </section>
+    </div>
+  );
+}
 
-      <section className="panel-view__grid">
-        {/* Left Column: NEXT BREAK */}
-        <div className="panel panel-card panel-card--main">
-          <div className="panel-card__head">
-            <span className="legend">NEXT BREAK · {dueChannelName} CHANNEL</span>
-          </div>
-
-          <div className="panel-card__body">
-            <div className="next-break__readout readout">
-              {formatSeconds(dueRem)}
-            </div>
-            <div className="next-break__phase legend">
-              {getPhaseTitle(duePhase, dueChannelName)}
-            </div>
-
-            <div className="next-break__actions">
-              <button
-                type="button"
-                className="btn btn--primary"
-                onClick={handleTakeNow}
-              >
-                Take it now
-              </button>
-              <button
-                type="button"
-                className="btn btn--secondary"
-                onClick={handlePushPause}
-              >
-                Push to next pause
-              </button>
-            </div>
-
-            <p className="next-break__explanation">
-              {getPhaseExplanation(duePhase)}
-            </p>
-          </div>
-        </div>
-
-        {/* Right Column: SESSION */}
-        <div className="panel panel-card panel-card--side">
-          <div className="panel-card__head">
-            <span className="legend">SESSION CONTROL</span>
-          </div>
-
-          <div className="panel-card__body">
-            <button
-              type="button"
-              className={`btn btn--focus ${focusSession ? "is-active" : ""}`}
-              onClick={handleToggleFocus}
-            >
-              {focusSession ? "STOP FOCUS SESSION" : "START FOCUS SESSION"}
-            </button>
-
-            <div className="session-duration">
-              <span className="legend">RUNNING FOCUS DURATION</span>
-              <div className="session-duration__val readout">
-                {focusSession ? formatSeconds(focusSession.duration_secs) : "--:--"}
-              </div>
-            </div>
-
-            {lastSession && (
-              <div className="session-suggest">
-                <span className="legend session-suggest__head">Session ended</span>
-                <p className="session-suggest__text">
-                  You ran <strong className="readout">
-                    {formatSeconds(lastSession.ran)}
-                  </strong>. That earns about{" "}
-                  <strong className="readout">{lastSession.suggested}</strong> min
-                  away from the screen.
-                </p>
-                <div className="session-suggest__actions">
-                  <button
-                    type="button"
-                    className="btn btn--primary"
-                    onClick={handleTakeSuggested}
-                  >
-                    Take it
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--secondary"
-                    onClick={() => setLastSession(null)}
-                  >
-                    Not now
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className="session-rings">
-              <ProgressRing
-                value={totalBreaksTaken}
-                max={settings?.daily_break_goal ?? 12}
-                color="var(--nominal)"
-                label="BREAKS"
-                readout={totalBreaksTaken}
-              />
-              <ProgressRing
-                value={dayState?.focus_secs ?? 0}
-                max={14400}
-                color="var(--accent-focus)"
-                label="FOCUS"
-                readout={`${Math.round((dayState?.focus_secs ?? 0) / 3600 * 10) / 10}h`}
-              />
-              <ProgressRing
-                value={snapshot?.battery ?? 0}
-                max={100}
-                color="var(--advisory)"
-                label="BATTERY"
-                readout={`${Math.round(snapshot?.battery ?? 0)}%`}
-              />
-            </div>
-
-            <dl className="session-dl">
-              <div className="session-dl__row">
-                <dt className="legend">BREAKS TAKEN TODAY</dt>
-                <dd className="readout">{totalBreaksTaken}</dd>
-              </div>
-              <div className="session-dl__row">
-                <dt className="legend">BREAKS SKIPPED TODAY</dt>
-                <dd className="readout">{totalBreaksSkipped}</dd>
-              </div>
-              <div className="session-dl__row">
-                <dt className="legend">SKIPS REMAINING</dt>
-                <dd className="readout">{skipsLeft}</dd>
-              </div>
-              <div className="session-dl__row">
-                <dt className="legend">LONGEST UNBROKEN SIT</dt>
-                <dd className="readout">{formatSeconds(longestSit)}</dd>
-              </div>
-            </dl>
-          </div>
-        </div>
-      </section>
+function ChannelRow({
+  icon,
+  name,
+  rem,
+  interval,
+  color,
+}: {
+  icon: string;
+  name: string;
+  rem: number;
+  interval: number;
+  color: string;
+}) {
+  const pct = interval > 0 ? Math.min(1, Math.max(0, 1 - rem / interval)) : 0;
+  return (
+    <div className="channel">
+      <span className="channel__icon" style={{ color }}>
+        <Icon name={icon} size={16} />
+      </span>
+      <span className="label-m channel__name">{name}</span>
+      <span className="channel__track">
+        <span className="channel__fill" style={{ transform: `scaleX(${pct})`, background: color }} />
+      </span>
+      <span className="label-m num channel__time">{clock(rem)}</span>
     </div>
   );
 }

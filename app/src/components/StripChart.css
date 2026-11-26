@@ -1,18 +1,43 @@
-/*
-  The strip chart — a recessed well cut into the panel, with a continuous
-  trace of the working day running across it. This is the app's evidence
-  that it is watching something real rather than counting down a clock.
-*/
-
 .strip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.strip__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.strip__sub {
+  margin-left: var(--sp-2);
+}
+
+.strip__key {
+  display: flex;
+  gap: var(--sp-4);
+}
+
+.strip__key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--md-on-surface-variant);
+}
+
+.strip__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.strip__swatch[data-key="active"] { background: var(--md-primary); }
+.strip__swatch[data-key="break"] { background: var(--md-tertiary); }
+
+.strip__plot {
   position: relative;
-  background: var(--panel-recess);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-md);
-  box-shadow:
-    inset 0 1px 0 0 var(--bevel-dark),
-    inset 0 -1px 0 0 var(--bevel-light);
-  overflow: hidden;
 }
 
 .strip__canvas {
@@ -21,73 +46,15 @@
   height: 100%;
 }
 
-.strip__head {
-  position: absolute;
-  top: var(--s-3);
-  left: var(--s-4);
-  right: var(--s-4);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s-4);
-  pointer-events: none;
-  z-index: 1;
-}
-
-.strip__key {
-  display: flex;
-  align-items: center;
-  gap: var(--s-4);
-}
-
-.strip__key-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.strip__swatch {
-  width: 8px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--ink-faint);
-}
-
-.strip__swatch[data-key="active"] {
-  background: var(--accent-focus, var(--advisory));
-}
-
-.strip__swatch[data-key="break"] {
-  background: var(--nominal);
-}
-
-.strip__swatch[data-key="away"] {
-  background: var(--rule-strong);
-}
-
 .strip__empty {
   position: absolute;
-  inset: 0;
+  inset: 0 0 22px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--s-2);
+  gap: 4px;
   text-align: center;
-  padding: var(--s-6);
-}
-
-.strip__empty-title {
-  font-family: var(--font-label);
-  font-size: var(--t-small);
-  font-weight: 600;
-  letter-spacing: var(--track-legend);
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
-
-.strip__empty-note {
-  font-size: var(--t-small);
-  color: var(--ink-faint);
-  max-width: 42ch;
+  border-radius: var(--shape-lg);
+  background: color-mix(in srgb, var(--md-surface-container-low) 70%, transparent);
 }

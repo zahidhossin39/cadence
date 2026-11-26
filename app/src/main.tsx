@@ -1,8 +1,9 @@
+// Global styles first, so component CSS can override them at equal specificity.
+import "./styles/base.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { Overlay } from "./overlay/Overlay";
-import "./styles/base.css";
 
 const isOverlay = window.location.search.includes("overlay=1");
 

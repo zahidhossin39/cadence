@@ -1,150 +1,185 @@
 /*
-  CADENCE — DESIGN TOKENS
-  World: aviation annunciator panel. Deep desaturated blue-black instrument
-  ground, engraved hairlines, backlit legend plates, graded status lamps.
+  CADENCE — DESIGN TOKENS (Material Design 3, dark scheme)
 
-  The status vocabulary (nominal / advisory / caution / warning) is the whole
-  system. Every escalation stage, every channel state, and the overlay itself
-  speak it. Learn four colors once, read the app forever.
+  Feeling: a calm room with the lights low. Sage-teal primary for the eyes,
+  warm apricot tertiary for movement, soft lavender for focus. Everything is
+  expressed as M3 color roles so components never reference raw hex.
+
+  Theme keys ("instrument" | "ember" | "tide") are persisted by the backend,
+  so they stay — they now map to Sage, Ember and Ocean.
 */
 
+:root,
+[data-accent="instrument"] {
+  /* ---- Primary: sage teal (eyes, main actions) --------------------- */
+  --md-primary: #7dd6c0;
+  --md-on-primary: #00382e;
+  --md-primary-container: #0f5246;
+  --md-on-primary-container: #a6f2dd;
+
+  /* ---- Secondary: muted mint (supporting UI, tonal buttons) -------- */
+  --md-secondary: #b1ccc4;
+  --md-on-secondary: #1c352f;
+  --md-secondary-container: #2e4640;
+  --md-on-secondary-container: #cde8e0;
+
+  /* ---- Tertiary: warm apricot (movement, celebration) -------------- */
+  --md-tertiary: #ffb77c;
+  --md-on-tertiary: #4a2800;
+  --md-tertiary-container: #643a0d;
+  --md-on-tertiary-container: #ffdcc2;
+
+  /* ---- Custom role: focus (lavender) ------------------------------- */
+  --md-focus: #c6c0ff;
+  --md-on-focus: #2a2470;
+  --md-focus-container: #3d3878;
+  --md-on-focus-container: #e4dfff;
+
+  /* ---- Surfaces ---------------------------------------------------- */
+  --md-surface: #0e1513;
+  --md-surface-container-lowest: #09100e;
+  --md-surface-container-low: #161d1b;
+  --md-surface-container: #1a211f;
+  --md-surface-container-high: #242b29;
+  --md-surface-container-highest: #2f3634;
+  --md-on-surface: #dee4e1;
+  --md-on-surface-variant: #bfc9c4;
+  --md-outline: #89938f;
+  --md-outline-variant: #3f4945;
+  --md-inverse-surface: #dee4e1;
+  --md-inverse-on-surface: #2b3230;
+
+  /* Ambient glow colors behind the app — what makes it feel alive. */
+  --ambient-a: rgba(125, 214, 192, 0.10);
+  --ambient-b: rgba(255, 183, 124, 0.06);
+}
+
+[data-accent="ember"] {
+  --md-primary: #ffb59a;
+  --md-on-primary: #5a1c00;
+  --md-primary-container: #723117;
+  --md-on-primary-container: #ffdbce;
+  --md-secondary: #e7bdb1;
+  --md-on-secondary: #442a21;
+  --md-secondary-container: #5d4037;
+  --md-on-secondary-container: #ffdbce;
+  --md-tertiary: #e0c48c;
+  --md-on-tertiary: #3e2e04;
+  --md-tertiary-container: #574419;
+  --md-on-tertiary-container: #fde0a6;
+  --md-focus: #f4b8d6;
+  --md-on-focus: #4f1f3a;
+  --md-focus-container: #693552;
+  --md-on-focus-container: #ffd8ea;
+  --md-surface: #19120f;
+  --md-surface-container-lowest: #130d0a;
+  --md-surface-container-low: #221a17;
+  --md-surface-container: #261e1b;
+  --md-surface-container-high: #312825;
+  --md-surface-container-highest: #3d332f;
+  --md-on-surface: #f0dfd9;
+  --md-on-surface-variant: #d8c2bb;
+  --md-outline: #a08d86;
+  --md-outline-variant: #53433e;
+  --md-inverse-surface: #f0dfd9;
+  --md-inverse-on-surface: #382e2b;
+  --ambient-a: rgba(255, 181, 154, 0.10);
+  --ambient-b: rgba(224, 196, 140, 0.06);
+}
+
+[data-accent="tide"] {
+  --md-primary: #9ecaff;
+  --md-on-primary: #003258;
+  --md-primary-container: #1b4a75;
+  --md-on-primary-container: #d1e4ff;
+  --md-secondary: #bbc7db;
+  --md-on-secondary: #253140;
+  --md-secondary-container: #3b4858;
+  --md-on-secondary-container: #d7e3f7;
+  --md-tertiary: #8ad6c4;
+  --md-on-tertiary: #003830;
+  --md-tertiary-container: #105045;
+  --md-on-tertiary-container: #a6f2df;
+  --md-focus: #d5bbff;
+  --md-on-focus: #3c1b70;
+  --md-focus-container: #533488;
+  --md-on-focus-container: #ecdcff;
+  --md-surface: #101418;
+  --md-surface-container-lowest: #0a0e12;
+  --md-surface-container-low: #181c20;
+  --md-surface-container: #1c2024;
+  --md-surface-container-high: #272a2f;
+  --md-surface-container-highest: #31353a;
+  --md-on-surface: #e0e2e8;
+  --md-on-surface-variant: #c3c6cf;
+  --md-outline: #8d9199;
+  --md-outline-variant: #43474e;
+  --md-inverse-surface: #e0e2e8;
+  --md-inverse-on-surface: #2d3135;
+  --ambient-a: rgba(158, 202, 255, 0.10);
+  --ambient-b: rgba(138, 214, 196, 0.06);
+}
+
 :root {
-  /* ---- Ground: the panel itself ------------------------------------ */
-  /* Blue-black, never neutral grey and never pure #000. An instrument
-     panel is a painted metal face, and painted metal has a hue. */
-  --panel-void: #04060a;      /* behind everything; overlay ground */
-  --panel-base: #090d13;      /* app background */
-  --panel-surface: #0e141c;   /* panel faces */
-  --panel-raised: #141c26;    /* tiles, inputs, controls */
-  --panel-recess: #06090e;    /* recessed wells: charts, readouts */
-  --panel-hover: #1a232f;
+  /* ---- Fixed roles (same in every theme) --------------------------- */
+  --md-error: #ffb4ab;
+  --md-on-error: #690005;
+  --md-error-container: #93000a;
+  --md-on-error-container: #ffdad6;
+  --md-warning: #f3c96b;          /* gentle "soon" yellow, not alarm */
+  --md-scrim: rgba(0, 0, 0, 0.55);
 
-  /* ---- Engraved rules --------------------------------------------- */
-  --rule-faint: #151d26;
-  --rule: #1d2733;
-  --rule-strong: #2a3646;
-  /* The bevel: a hairline catch-light on top, shadow beneath. This is what
-     makes a face read as milled metal rather than a flat div. */
-  --bevel-light: rgba(255, 255, 255, 0.045);
-  --bevel-dark: rgba(0, 0, 0, 0.45);
+  /* ---- Type (M3 type scale) ---------------------------------------- */
+  --font: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* ---- Ink --------------------------------------------------------- */
-  --ink-bright: #e6ecf4;
-  --ink: #b2c0d1;
-  --ink-dim: #78879b;
-  --ink-faint: #4e5c6e;
-  --ink-ghost: #313d4c;       /* unlit legend text on a dark plate */
+  /* ---- Shape (M3 corner scale) ------------------------------------- */
+  --shape-xs: 4px;
+  --shape-sm: 8px;
+  --shape-md: 12px;
+  --shape-lg: 16px;
+  --shape-xl: 28px;
+  --shape-full: 999px;
 
-  /* ---- Status lamps ------------------------------------------------ */
-  /* Borrowed intact from cockpit annunciator convention. Do not add a
-     fifth. Do not use these for decoration — only for state. */
-  --nominal: #4ed89f;         /* green  — engaged, running, healthy */
-  --advisory: #46c9e2;        /* cyan   — advisory, informational, primary */
-  --caution: #f0b429;         /* amber  — caution, due soon, attention */
-  --warning: #ff5f45;         /* red    — warning, overdue, hard stop */
+  /* ---- Spacing (4dp grid) ------------------------------------------ */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
 
-  /* ---- Per-channel identity accents (branding/idle) ---------------- */
-  --accent-eyes: #14b8a6;     /* cool cyan-teal */
-  --accent-move: #a855f7;     /* violet / magenta */
-  --accent-fatigue: #f97316;  /* warm amber-orange */
-  --accent-focus: #10b981;    /* emerald-lime */
-  --accent-battery: #3b82f6;  /* blue */
+  /* ---- Elevation (M3 dark: tonal first, shadow only when floating) - */
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
+  --elev-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px 2px rgba(0, 0, 0, 0.15);
+  --elev-3: 0 4px 8px 3px rgba(0, 0, 0, 0.15), 0 1px 3px rgba(0, 0, 0, 0.3);
 
-  --nominal-lit: rgba(78, 216, 159, 0.13);
-  --advisory-lit: rgba(70, 201, 226, 0.13);
-  --caution-lit: rgba(240, 180, 41, 0.13);
-  --warning-lit: rgba(255, 95, 69, 0.13);
+  /* ---- State layers (M3) ------------------------------------------- */
+  --state-hover: 0.08;
+  --state-focus: 0.10;
+  --state-pressed: 0.10;
 
-  --nominal-edge: rgba(78, 216, 159, 0.42);
-  --advisory-edge: rgba(70, 201, 226, 0.42);
-  --caution-edge: rgba(240, 180, 41, 0.42);
-  --warning-edge: rgba(255, 95, 69, 0.42);
-
-  /* ---- Type -------------------------------------------------------- */
-  /* Barlow: a low-contrast grotesk drawn from Californian highway and
-     public signage — the same lineage as panel legends. Condensed carries
-     the engraved micro-labels. JetBrains Mono is for measurement only:
-     timers, counts, readouts. Never for prose. */
-  --font-ui: "Barlow", system-ui, -apple-system, sans-serif;
-  --font-label: "Barlow Condensed", "Barlow", system-ui, sans-serif;
-  --font-data: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
-
-  --t-micro: 0.6875rem;   /* 11px — legends, engraved labels */
-  --t-small: 0.75rem;     /* 12px */
-  --t-body: 0.875rem;     /* 14px */
-  --t-lead: 1rem;         /* 16px */
-  --t-h3: 1.125rem;       /* 18px */
-  --t-h2: 1.375rem;       /* 22px */
-  --t-h1: 1.75rem;        /* 28px */
-  --t-readout: 2.75rem;   /* 44px — panel readouts */
-  --t-hero: 5rem;         /* 80px — overlay countdown */
-
-  --track-legend: 0.16em; /* engraved labels run wide */
-  --track-tight: -0.02em;
-
-  /* ---- Geometry ---------------------------------------------------- */
-  /* Panel hardware is barely rounded. Staying at 2–6px is what keeps this
-     from drifting into the rounded-2xl card look every dashboard ships. */
-  --r-xs: 2px;
-  --r-sm: 3px;
-  --r: 4px;
-  --r-md: 6px;
-  --r-lg: 10px;
-
-  --s-1: 4px;
-  --s-2: 8px;
-  --s-3: 12px;
-  --s-4: 16px;
-  --s-5: 20px;
-  --s-6: 24px;
-  --s-8: 32px;
-  --s-10: 40px;
-  --s-12: 48px;
-  --s-16: 64px;
-
-  /* ---- Elevation --------------------------------------------------- */
-  /* Panels use hairlines, never shadow. Shadow is reserved for things that
-     genuinely float above the panel: menus, the overlay card. */
-  --shadow-float: 0 12px 32px -8px rgba(0, 0, 0, 0.7), 0 2px 8px -2px rgba(0, 0, 0, 0.5);
-  --shadow-lift: 0 4px 14px -4px rgba(0, 0, 0, 0.6);
-
-  /* ---- Motion ------------------------------------------------------ */
-  --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --dur-snap: 180ms;
-  --dur-fast: 140ms;
-  --dur: 200ms;
-  --dur-slow: 340ms;
-  --dur-breath: 4200ms;   /* the slow pulse of a lamp coming up */
+  /* ---- Motion (M3 easing + durations) ------------------------------ */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-short: 150ms;
+  --dur-medium: 300ms;
+  --dur-long: 500ms;
+  --dur-breath: 8000ms;
 
   /* ---- Layout ------------------------------------------------------ */
-  --rail-w: 60px;
-  --strip-h: 74px;
+  --rail-w: 88px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --dur-snap: 1ms;
-    --dur-fast: 1ms;
-    --dur: 1ms;
-    --dur-slow: 1ms;
-    --dur-breath: 1ms;
+    --dur-short: 1ms;
+    --dur-medium: 1ms;
+    --dur-long: 1ms;
   }
-}
-
-[data-accent="ember"] {
-  --accent-eyes: #f43f5e;     /* dusty rose / coral */
-  --accent-move: #f59e0b;     /* warm gold */
-  --accent-fatigue: #fb923c;  /* warm orange */
-  --accent-focus: #fb7185;    /* rose */
-  --accent-battery: #fca5a5;  /* warm red/pink */
-}
-
-[data-accent="tide"] {
-  --accent-eyes: #0ea5e9;     /* deep cyan / cerulean */
-  --accent-move: #3b82f6;     /* blue */
-  --accent-fatigue: #6366f1;  /* indigo */
-  --accent-focus: #14b8a6;    /* teal / sea green */
-  --accent-battery: #0284c7;  /* ocean blue */
 }

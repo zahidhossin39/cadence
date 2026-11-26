@@ -1,90 +1,68 @@
 /*
   THE BREAK OVERLAY
 
-  Four stages, escalating. The first two are click-through and cost the user
-  nothing; the last two take the screen. Nothing here ever flashes, strobes,
-  or jumps to full brightness — this fires unannounced at hour eight in a dim
-  room, and a surface that slams bright is a surface that gets uninstalled.
-  Every stage moves toward darker, never brighter.
+  Four stages, escalating: glow → banner → dim → active. The first two are
+  click-through and cost nothing; the last two take the screen. Nothing ever
+  flashes or jumps bright. Every stage moves toward darker and calmer, like
+  someone slowly lowering the lights.
 */
 
 .ov {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  font-family: var(--font-ui);
+  font-family: var(--font);
+  color: var(--md-on-surface);
+  --tone: var(--md-primary);
+  --tone-c: var(--md-primary-container);
+  --on-tone-c: var(--md-on-primary-container);
 }
 
-.ov[data-state="caution"] {
-  --lamp: var(--caution);
-  --lamp-edge: var(--caution-edge);
-  --lamp-lit: var(--caution-lit);
+.ov[data-channel="move"] {
+  --tone: var(--md-tertiary);
+  --tone-c: var(--md-tertiary-container);
+  --on-tone-c: var(--md-on-tertiary-container);
 }
 
-.ov[data-state="warning"] {
-  --lamp: var(--warning);
-  --lamp-edge: var(--warning-edge);
-  --lamp-lit: var(--warning-lit);
-}
-
-.ov[data-state="advisory"] {
-  --lamp: var(--advisory);
-  --lamp-edge: var(--advisory-edge);
-  --lamp-lit: var(--advisory-lit);
-}
-
-/* ---- Stage 1: glow --------------------------------------------------
-   A lamp coming up behind the edges of the screen. Peripheral by design —
-   it should register without pulling the eye off the work. */
-
+/* ---- Stage 1: glow — soft light seeping in from the screen edges ---- */
 .ov__glow {
   position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 1400ms var(--ease);
-  box-shadow:
-    inset 0 0 0 1px var(--lamp-edge),
-    inset 0 0 90px -30px var(--lamp);
+  transition: opacity 1400ms var(--ease-standard);
+  box-shadow: inset 0 0 120px -30px var(--tone);
 }
 
 .ov.is-glow .ov__glow,
 .ov.is-banner .ov__glow,
 .ov.is-dim .ov__glow {
-  opacity: 0.75;
-  animation: ov-breathe 5200ms ease-in-out infinite;
+  opacity: 0.7;
+  animation: ov-breathe 6000ms ease-in-out infinite;
 }
 
 @keyframes ov-breathe {
-  0%,
-  100% {
-    opacity: 0.42;
-  }
-  50% {
-    opacity: 0.85;
-  }
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.8; }
 }
 
-/* ---- Stage 2: banner ------------------------------------------------ */
-
+/* ---- Stage 2: banner (M3 snackbar-style pill at the top) ------------ */
 .ov__banner {
   position: absolute;
-  top: 26px;
+  top: 24px;
   left: 50%;
   display: flex;
   align-items: center;
-  gap: var(--s-4);
-  padding: 10px var(--s-4) 10px var(--s-3);
-  background: var(--panel-surface);
-  border: 1px solid var(--rule-strong);
-  border-top: 1px solid var(--lamp-edge);
-  border-radius: var(--r-md);
-  box-shadow: var(--shadow-float);
-  transform: translate(-50%, -14px);
+  gap: var(--sp-3);
+  padding: 8px var(--sp-5) 8px 8px;
+  border-radius: var(--shape-full);
+  background: var(--md-surface-container-high);
+  box-shadow: var(--elev-3);
+  transform: translate(-50%, -16px);
   opacity: 0;
   transition:
-    opacity var(--dur-slow) var(--ease),
-    transform var(--dur-slow) var(--ease);
+    opacity var(--dur-medium) var(--ease-standard),
+    transform var(--dur-long) var(--ease-spring);
 }
 
 .ov.is-banner .ov__banner,
@@ -93,56 +71,48 @@
   transform: translate(-50%, 0);
 }
 
-.ov__banner-pilot {
-  width: 6px;
-  height: 6px;
+.ov__banner-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: var(--lamp);
-  box-shadow: 0 0 8px 0 var(--lamp-edge);
-  flex: none;
+  background: var(--tone-c);
+  color: var(--on-tone-c);
 }
 
 .ov__banner-text {
-  font-size: var(--t-body);
-  color: var(--ink-bright);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .ov__banner-note {
-  font-family: var(--font-label);
-  font-size: var(--t-micro);
-  font-weight: 600;
-  letter-spacing: var(--track-legend);
-  text-transform: uppercase;
-  color: var(--ink-faint);
+  font-size: 13px;
+  color: var(--md-on-surface-variant);
 }
 
-/* ---- Stage 3: dim ---------------------------------------------------
-   The screen loses light slowly. This is the warning shot, and it is the
-   stage that actually changes behavior — you feel the room dim. */
-
+/* ---- Stage 3: dim --------------------------------------------------- */
 .ov__veil {
   position: absolute;
   inset: 0;
-  background: var(--panel-void);
+  background:
+    radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--tone) 10%, var(--md-surface-container-lowest)), var(--md-surface-container-lowest) 70%);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 3200ms var(--ease), backdrop-filter 3200ms var(--ease);
+  transition: opacity 3200ms var(--ease-standard), backdrop-filter 3200ms var(--ease-standard);
 }
 
 .ov.is-dim .ov__veil {
-  opacity: 0.42;
+  opacity: 0.45;
 }
 
 .ov.is-active .ov__veil {
-  opacity: 0.93;
-  /* The work stays faintly legible behind the break. Deliberate: this is a
-     pause, not a lockout, and seeing the page you left lowers the cost of
-     coming back to it. */
-  backdrop-filter: blur(18px) saturate(0.6);
+  opacity: 0.94;
+  /* The work stays faintly visible behind: a pause, not a lockout. */
+  backdrop-filter: blur(20px) saturate(0.6);
 }
 
 /* ---- Stage 4: the break --------------------------------------------- */
-
 .ov__card {
   position: absolute;
   inset: 0;
@@ -150,11 +120,11 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--s-8);
-  padding: var(--s-12);
+  gap: var(--sp-10);
+  padding: var(--sp-12);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 900ms var(--ease);
+  transition: opacity 900ms var(--ease-standard);
 }
 
 .ov.is-active .ov__card {
@@ -166,257 +136,157 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--s-3);
+  gap: var(--sp-4);
+  max-width: 560px;
+  text-align: center;
 }
 
 .ov__legend {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: var(--s-3);
-  font-family: var(--font-label);
-  font-size: 0.8125rem;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--shape-full);
+  background: var(--tone-c);
+  color: var(--on-tone-c);
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--lamp);
-}
-
-.ov__legend::before,
-.ov__legend::after {
-  content: "";
-  width: 34px;
-  height: 1px;
-  background: var(--lamp-edge);
 }
 
 .ov__action {
-  max-width: 22ch;
-  font-size: 1.75rem;
+  font-size: 28px;
+  line-height: 36px;
   font-weight: 500;
-  line-height: 1.28;
-  letter-spacing: var(--track-tight);
-  text-align: center;
+  letter-spacing: -0.2px;
+  color: var(--md-on-surface);
   text-wrap: balance;
-  color: var(--ink-bright);
 }
 
-.ov__count {
-  font-family: var(--font-data);
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum";
-  font-size: var(--t-hero);
-  font-weight: 300;
-  line-height: 1;
-  letter-spacing: -0.05em;
-  color: var(--ink-bright);
+.ov.is-active .ov__head {
+  animation: ov-rise 900ms var(--ease-decelerate) both;
 }
 
-/* ---- Breathing pacer ------------------------------------------------ */
+@keyframes ov-rise {
+  from { opacity: 0; transform: translateY(16px); }
+}
 
-.ov__pacer {
+/* Ring + breathing orb */
+.ov__center {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.ov__orb {
+  position: absolute;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tone) 35%, transparent), transparent 70%);
+  transition: transform 4000ms ease-in-out, opacity 4000ms ease-in-out;
+}
+
+.ov__orb.is-in { transform: scale(1.35); opacity: 1; }
+.ov__orb.is-out { transform: scale(0.85); opacity: 0.5; transition-duration: 6000ms; }
+
+.ov__center-inner {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--s-3);
-  margin-bottom: var(--s-2);
+  gap: var(--sp-1);
 }
 
-.ov__pacer-circle {
-  width: 60px;
-  height: 60px;
-  fill: none;
-  stroke: var(--lamp-edge);
-  stroke-width: 2px;
-  opacity: 0.6;
-  animation: ov-pacer-scale 10s infinite;
+.ov__count {
+  font-size: 64px;
+  line-height: 72px;
+  font-weight: 400;
+  letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+  color: var(--md-on-surface);
 }
 
 .ov__pacer-text {
-  font-family: var(--font-label);
-  font-size: var(--t-micro);
-  font-weight: 500;
-  letter-spacing: var(--track-legend);
-  text-transform: uppercase;
-  color: var(--ink-dim);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--tone);
+  animation: fade-swap 800ms var(--ease-standard);
 }
 
-@keyframes ov-pacer-scale {
-  0% { transform: scale(0.5); }
-  40% { transform: scale(1.2); }
-  100% { transform: scale(0.5); }
+@keyframes fade-swap {
+  from { opacity: 0; transform: translateY(4px); }
 }
 
-/* ---- The gauge ------------------------------------------------------
-   A graduated linear scale with real tick marks, not a progress ring. The
-   instrument this app is built from measures on a rule, and the ticks give
-   the eye something to read at a glance from across the room. */
-
-.ov__gauge {
-  position: relative;
-  width: min(420px, 60vw);
-  height: 26px;
-}
-
-.ov__gauge-track {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 11px;
-  height: 3px;
-  background: var(--rule);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.ov__gauge-fill {
-  width: 100%;
-  height: 100%;
-  background: var(--lamp);
-  transform-origin: left center;
-  transition: transform 1s linear;
-}
-
-.ov__gauge-ticks {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  justify-content: space-between;
-}
-
-.ov__gauge-tick {
-  width: 1px;
-  height: 9px;
-  background: var(--rule-strong);
-}
-
-.ov__gauge-tick:first-child,
-.ov__gauge-tick:last-child,
-.ov__gauge-tick:nth-child(5n + 1) {
-  height: 17px;
-  background: var(--ink-ghost);
-}
-
-/* ---- Dismiss --------------------------------------------------------- */
-
+/* ---- Foot ----------------------------------------------------------- */
 .ov__foot {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--s-3);
-  min-height: 62px;
+  gap: var(--sp-3);
 }
 
 .ov__dismiss {
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--s-3);
-  padding: 9px var(--s-4);
-  background: var(--panel-raised);
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--r);
+  gap: var(--sp-3);
+  height: 48px;
+  padding: 0 var(--sp-6) 0 var(--sp-3);
+  border-radius: var(--shape-full);
+  border: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
   overflow: hidden;
-  transition:
-    border-color var(--dur) var(--ease),
-    background var(--dur) var(--ease);
+  transition: color var(--dur-short) var(--ease-standard), border-color var(--dur-short) var(--ease-standard);
 }
 
-.ov__dismiss:hover:not(:disabled) {
-  background: var(--panel-hover);
-  border-color: var(--ink-ghost);
-}
-
-.ov__dismiss:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.ov__dismiss:hover {
+  color: var(--md-on-surface);
+  border-color: var(--md-outline);
 }
 
 .ov__dismiss-label {
   position: relative;
-  z-index: 1;
-  font-family: var(--font-label);
-  font-size: var(--t-micro);
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: var(--track-legend);
-  text-transform: uppercase;
-  color: var(--ink-dim);
 }
 
 .ov__key {
   position: relative;
-  z-index: 1;
-  padding: 2px 6px;
-  font-family: var(--font-data);
-  font-size: 0.625rem;
-  color: var(--ink-dim);
-  background: var(--panel-recess);
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--r-xs);
+  padding: 3px 10px;
+  border-radius: var(--shape-full);
+  background: var(--md-surface-container-highest);
+  font-size: 12px;
+  font-weight: 600;
 }
 
-/* Hold-to-dismiss, once the skip budget is spent: the fill is the hold. */
+/* Hold-to-override fills the pill left to right over three seconds. */
 .ov__hold {
   position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 100%;
-  background: var(--lamp-lit);
-  border-right: 1px solid var(--lamp-edge);
+  inset: 0;
+  background: color-mix(in srgb, var(--tone) 22%, transparent);
   transform: scaleX(0);
-  transform-origin: left center;
-  z-index: 0;
+  transform-origin: left;
 }
 
 .ov__hold.is-holding {
   transform: scaleX(1);
-  transition: transform 3s linear;
+  transition: transform 3000ms linear;
 }
 
 .ov__budget {
-  font-size: var(--t-small);
-  color: var(--ink-faint);
-  text-align: center;
+  font-size: 13px;
+  color: var(--md-on-surface-variant);
 }
 
 .ov__budget strong {
-  font-family: var(--font-data);
-  font-weight: 500;
-  color: var(--ink-dim);
+  color: var(--md-on-surface);
+  font-weight: 700;
 }
 
 .ov__locked {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
-  font-family: var(--font-label);
-  font-size: var(--t-micro);
-  font-weight: 600;
-  letter-spacing: var(--track-legend);
-  text-transform: uppercase;
-  color: var(--warning);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ov__glow,
-  .ov.is-glow .ov__glow,
-  .ov.is-banner .ov__glow,
-  .ov.is-dim .ov__glow {
-    animation: none;
-    opacity: 0.7;
-  }
-
-  .ov__veil,
-  .ov__card,
-  .ov__banner {
-    transition-duration: 1ms;
-  }
-
-  .ov__pacer-circle {
-    animation: none;
-    transform: scale(0.85);
-  }
-  .ov__pacer-text {
-    display: none;
-  }
+  gap: var(--sp-2);
+  font-size: 14px;
+  color: var(--md-on-surface-variant);
 }

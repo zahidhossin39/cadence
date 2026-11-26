@@ -3,6 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Settings } from "../types";
 import { chime } from "../sound";
+import { Ring } from "../components/Ring";
+import { Icon } from "../components/Icon";
 import "./Overlay.css";
 
 export type Stage = "idle" | "glow" | "banner" | "dim" | "active";
@@ -46,8 +48,6 @@ function clock(total: number) {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-const TICKS = Array.from({ length: 21 });
-
 export function Overlay() {
   const [stage, setStage] = useState<Stage>("idle");
   const [channel, setChannel] = useState<Channel>("eyes");
@@ -68,6 +68,7 @@ export function Overlay() {
     invoke<Settings>("get_settings")
       .then((s) => {
         soundEnabled.current = s.sound_enabled;
+        document.documentElement.setAttribute("data-accent", s.theme_accent || "instrument");
       })
       .catch(() => {});
   }, []);
@@ -191,54 +192,55 @@ export function Overlay() {
   const progress = total > 0 ? (total - left) / total : 0;
 
   return (
-    <div className={`ov is-${stage}`} data-state={lamp}>
+    <div className={`ov is-${stage}`} data-state={lamp} data-channel={channel}>
       <div className="ov__glow" />
       <div className="ov__veil" />
 
-      <div className="ov__banner">
-        <span className="ov__banner-pilot" />
+      <div className="ov__banner" role="status">
+        <span className="ov__banner-icon">
+          <Icon name={isMove ? "move" : "eye"} size={18} />
+        </span>
         <span className="ov__banner-text">
           {isMove ? "Movement break" : "Eye rest"} coming up
         </span>
-        <span className="ov__banner-note">at the next pause</span>
+        <span className="ov__banner-note">at your next pause</span>
       </div>
 
       <div className="ov__card">
         <div className="ov__head">
-          <span className="ov__legend">{isMove ? "Movement break" : "Eye rest"}</span>
+          <span className="ov__legend">
+            <Icon name={isMove ? "move" : "eye"} size={16} />
+            {isMove ? "Movement break" : "Eye rest"}
+          </span>
           <p className="ov__action">{action}</p>
         </div>
 
-        {stage === "active" && channel === "eyes" && (
-          <div className="ov__pacer">
-            <svg className="ov__pacer-circle" viewBox="0 0 100 100">
-              <circle cx="50" cy="50" r="48" />
-            </svg>
-            <span className="ov__pacer-text">{breatheText}</span>
-          </div>
-        )}
-
-        <span className="ov__count">{clock(left)}</span>
-
-        <div className="ov__gauge">
-          <div className="ov__gauge-track">
-            <div
-              className="ov__gauge-fill"
-              style={{ transform: `scaleX(${Math.min(1, Math.max(0, progress))})` }}
-            />
-          </div>
-          <div className="ov__gauge-ticks">
-            {TICKS.map((_, i) => (
-              <span key={i} className="ov__gauge-tick" />
-            ))}
-          </div>
+        <div className="ov__center">
+          {stage === "active" && channel === "eyes" && (
+            <span className={`ov__orb ${breatheText === "Breathe in" ? "is-in" : "is-out"}`} aria-hidden="true" />
+          )}
+          <Ring
+            value={progress}
+            size={260}
+            stroke={10}
+            color={isMove ? "var(--md-tertiary)" : "var(--md-primary)"}
+            track="rgba(255,255,255,0.08)"
+            label="Break progress"
+          >
+            <div className="ov__center-inner">
+              <span className="ov__count">{clock(left)}</span>
+              {stage === "active" && channel === "eyes" && (
+                <span key={breatheText} className="ov__pacer-text">{breatheText}</span>
+              )}
+            </div>
+          </Ring>
         </div>
 
         <div className="ov__foot">
           {hardLock ? (
             <span className="ov__locked">
-              <span className="ov__banner-pilot" />
-              Hard lock on — this one runs to the end
+              <Icon name="lock" size={16} />
+              Hard lock is on. This one runs to the end.
             </span>
           ) : (
             <>
@@ -261,7 +263,7 @@ export function Overlay() {
                     <strong>{skipsLeft}</strong> skip{skipsLeft === 1 ? "" : "s"} left today
                   </>
                 ) : (
-                  <>Skips are spent for today. Hold for three seconds to override.</>
+                  <>Skips are used up for today. Hold for three seconds to override.</>
                 )}
               </p>
             </>

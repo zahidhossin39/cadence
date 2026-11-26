@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Icon } from "./Icon";
 import "./CommandPalette.css";
 
 type Command = {
   id: string;
   label: string;
+  icon: string;
+  hint?: string;
   run: () => void;
 };
 
-type CommandPaletteProps = {
-  onNavigate: (tab: string) => void;
-};
+const OPEN_EVENT = "cadence:open-palette";
 
-export function CommandPalette({ onNavigate }: CommandPaletteProps) {
+/** Lets any button open the palette, not just Ctrl+K. */
+export function openPalette() {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
+export function CommandPalette({ onNavigate }: { onNavigate: (tab: string) => void }) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -20,41 +26,47 @@ export function CommandPalette({ onNavigate }: CommandPaletteProps) {
   const listRef = useRef<HTMLDivElement>(null);
 
   const commands: Command[] = [
-    { id: "break-now", label: "Take a break now", run: () => { invoke("take_break_now", { channel: "eyes" }).catch(() => {}); } },
-    { id: "start-focus", label: "Start focus session", run: () => { invoke("start_focus").catch(() => {}); } },
-    { id: "stop-focus", label: "Stop focus session", run: () => { invoke("stop_focus").catch(() => {}); } },
-    { id: "nav-panel", label: "Go to Panel", run: () => onNavigate("panel") },
-    { id: "nav-tasks", label: "Go to Tasks", run: () => onNavigate("tasks") },
-    { id: "nav-log", label: "Go to Log", run: () => onNavigate("log") },
-    { id: "nav-settings", label: "Go to Settings", run: () => onNavigate("settings") },
+    { id: "break-now", label: "Take a break now", icon: "coffee", hint: "Ctrl+Alt+B", run: () => { invoke("take_break_now", { channel: "eyes" }).catch(() => {}); } },
+    { id: "start-focus", label: "Start focus session", icon: "play", hint: "Ctrl+Alt+F", run: () => { invoke("start_focus").catch(() => {}); } },
+    { id: "stop-focus", label: "Finish focus session", icon: "stop", run: () => { invoke("stop_focus").catch(() => {}); } },
+    { id: "nav-panel", label: "Go to Today", icon: "today", run: () => onNavigate("panel") },
+    { id: "nav-tasks", label: "Go to Tasks", icon: "tasks", run: () => onNavigate("tasks") },
+    { id: "nav-log", label: "Go to Journey", icon: "journey", run: () => onNavigate("log") },
+    { id: "nav-settings", label: "Go to Settings", icon: "settings", run: () => onNavigate("settings") },
   ];
 
-  const filteredCommands = commands.filter((cmd) =>
-    cmd.label.toLowerCase().includes(query.toLowerCase())
-  );
+  const filtered = commands.filter((c) => c.label.toLowerCase().includes(query.toLowerCase()));
 
   useEffect(() => {
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+    const open = () => {
+      setIsOpen(true);
+      setQuery("");
+      setSelectedIndex(0);
+    };
+    const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setIsOpen(true);
-        setQuery("");
-        setSelectedIndex(0);
+        open();
       }
     };
-    window.addEventListener("keydown", handleGlobalKeyDown);
-    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener(OPEN_EVENT, open);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_EVENT, open);
+    };
   }, []);
 
   useEffect(() => {
-    if (isOpen) {
-      inputRef.current?.focus();
-    }
+    if (isOpen) inputRef.current?.focus();
   }, [isOpen]);
 
+  useEffect(() => setSelectedIndex(0), [query]);
+
   useEffect(() => {
-    setSelectedIndex(0);
-  }, [query]);
+    const el = listRef.current?.children[selectedIndex] as HTMLElement | undefined;
+    el?.scrollIntoView({ block: "nearest" });
+  }, [selectedIndex]);
 
   const close = () => setIsOpen(false);
 
@@ -64,15 +76,13 @@ export function CommandPalette({ onNavigate }: CommandPaletteProps) {
       close();
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      setSelectedIndex((prev) =>
-        prev < filteredCommands.length - 1 ? prev + 1 : prev
-      );
+      setSelectedIndex((p) => Math.min(p + 1, filtered.length - 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev > 0 ? prev - 1 : prev));
+      setSelectedIndex((p) => Math.max(p - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const cmd = filteredCommands[selectedIndex];
+      const cmd = filtered[selectedIndex];
       if (cmd) {
         cmd.run();
         close();
@@ -80,48 +90,54 @@ export function CommandPalette({ onNavigate }: CommandPaletteProps) {
     }
   };
 
-  useEffect(() => {
-    if (listRef.current && filteredCommands.length > 0) {
-      const activeEl = listRef.current.children[selectedIndex] as HTMLElement;
-      if (activeEl) {
-        activeEl.scrollIntoView({ block: "nearest" });
-      }
-    }
-  }, [selectedIndex, filteredCommands.length]);
-
   if (!isOpen) return null;
 
   return (
     <div className="palette-backdrop" onClick={close}>
       <div
-        className="palette-card"
+        className="palette"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
         onClick={(e) => e.stopPropagation()}
       >
-        <input
-          ref={inputRef}
-          className="palette-input"
-          placeholder="Type a command..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={handleKeyDown}
-        />
-        <div className="palette-list" ref={listRef}>
-          {filteredCommands.length > 0 ? (
-            filteredCommands.map((cmd, idx) => (
+        <div className="palette__search">
+          <Icon name="search" size={20} />
+          <input
+            ref={inputRef}
+            className="palette__input body-l"
+            placeholder="What would you like to do?"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleKeyDown}
+            aria-label="Search commands"
+          />
+          <kbd className="palette__kbd label-s">Esc</kbd>
+        </div>
+        <div className="palette__list" ref={listRef} role="listbox">
+          {filtered.length > 0 ? (
+            filtered.map((cmd, idx) => (
               <button
                 key={cmd.id}
                 type="button"
-                className={`palette-item ${idx === selectedIndex ? "is-selected" : ""}`}
+                role="option"
+                aria-selected={idx === selectedIndex}
+                className={`palette__item state ${idx === selectedIndex ? "is-selected" : ""}`}
+                onMouseEnter={() => setSelectedIndex(idx)}
                 onClick={() => {
                   cmd.run();
                   close();
                 }}
               >
-                {cmd.label}
+                <span className="palette__item-icon">
+                  <Icon name={cmd.icon} size={18} />
+                </span>
+                <span className="body-l palette__item-label">{cmd.label}</span>
+                {cmd.hint && <kbd className="palette__kbd label-s">{cmd.hint}</kbd>}
               </button>
             ))
           ) : (
-            <div className="palette-empty legend">NO COMMANDS FOUND</div>
+            <div className="palette__empty body-m muted">Nothing matches “{query}”.</div>
           )}
         </div>
       </div>

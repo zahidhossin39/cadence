@@ -1,122 +1,201 @@
 .app-shell {
+  position: relative;
   display: flex;
   height: 100vh;
   width: 100vw;
-  background: var(--panel-base);
-  color: var(--ink);
+  background: var(--md-surface);
+  color: var(--md-on-surface);
   overflow: hidden;
 }
 
-/* ---- Fixed Rail Nav ------------------------------------------------ */
+/* ---- Ambient light: two slow blobs drifting behind everything --------
+   Barely visible, but it is what makes the app feel breathing rather than
+   static. Pure transform animation, so it costs nothing. */
+.ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
 
+.ambient__blob {
+  position: absolute;
+  width: 640px;
+  height: 640px;
+  border-radius: 50%;
+  filter: blur(80px);
+  will-change: transform;
+}
+
+.ambient__blob--a {
+  background: radial-gradient(circle, var(--ambient-a), transparent 70%);
+  top: -240px;
+  right: -160px;
+  animation: drift-a 26s ease-in-out infinite alternate;
+}
+
+.ambient__blob--b {
+  background: radial-gradient(circle, var(--ambient-b), transparent 70%);
+  bottom: -280px;
+  left: 0;
+  animation: drift-b 32s ease-in-out infinite alternate;
+}
+
+@keyframes drift-a {
+  to { transform: translate(-120px, 80px) scale(1.15); }
+}
+
+@keyframes drift-b {
+  to { transform: translate(160px, -60px) scale(1.1); }
+}
+
+/* ---- Navigation rail (M3) ------------------------------------------ */
 .rail {
+  position: relative;
+  z-index: 2;
   width: var(--rail-w);
-  height: 100%;
-  background: var(--panel-surface);
-  border-right: 1px solid var(--rule);
+  flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-top: var(--s-3);
-  gap: var(--s-2);
-  flex: none;
-  z-index: 10;
+  padding: var(--sp-5) 0 var(--sp-4);
+  background: var(--md-surface-container-lowest);
+}
+
+.rail__brand {
+  height: 56px;
+  display: grid;
+  place-items: center;
+  margin-bottom: var(--sp-6);
+}
+
+.rail__logo {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--shape-lg);
+  background: linear-gradient(140deg, var(--md-primary), var(--md-tertiary));
+}
+
+.rail__logo-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--md-surface-container-lowest);
+  animation: logo-breathe var(--dur-breath) ease-in-out infinite;
+}
+
+@keyframes logo-breathe {
+  0%, 100% { transform: scale(0.8); }
+  45% { transform: scale(1.15); }
+}
+
+.rail__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: 100%;
 }
 
 .rail__item {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: var(--s-1);
+  gap: var(--sp-1);
   width: 100%;
-  padding: var(--s-3) 0;
-  color: var(--ink-faint);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
+  padding: 0;
+  color: var(--md-on-surface-variant);
+}
+
+.rail__indicator {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 32px;
+  border-radius: var(--shape-full);
   transition:
-    color var(--dur-fast) var(--ease),
-    background var(--dur-fast) var(--ease),
-    transform var(--dur-snap) var(--ease-spring);
+    background-color var(--dur-medium) var(--ease-standard),
+    color var(--dur-medium) var(--ease-standard);
 }
 
-.rail__item:hover {
-  color: var(--ink);
-  background: var(--panel-hover);
-  transform: translateX(1px);
+/* The hover layer lives on the pill, even when hovering the label. */
+.rail__item:hover .rail__indicator::before { opacity: var(--state-hover); }
+
+.rail__item.is-active .rail__indicator {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  animation: pill-in var(--dur-medium) var(--ease-decelerate);
 }
 
-.rail__item:active {
-  background: var(--panel-raised);
-  transform: scale(0.96);
-}
-
-.rail__item.is-active {
-  color: var(--ink-bright);
-}
-
-.rail__bar {
-  position: absolute;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--advisory);
-}
-
-.rail__icon {
-  display: block;
-  transition: stroke var(--dur-fast) var(--ease);
+@keyframes pill-in {
+  from { transform: scaleX(0.4); opacity: 0.4; }
+  to { transform: none; opacity: 1; }
 }
 
 .rail__label {
-  font-size: 0.625rem;
-  letter-spacing: 0.12em;
+  transition: color var(--dur-short) var(--ease-standard);
 }
 
-/* ---- Main Column ---------------------------------------------------- */
-
-.main-column {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-width: 0;
-  overflow: hidden;
+.rail__item.is-active .rail__label {
+  color: var(--md-on-surface);
+  font-weight: 700;
 }
 
+.rail__search {
+  margin-top: auto;
+}
+
+/* ---- Main view ----------------------------------------------------- */
 .view-container {
+  position: relative;
+  z-index: 1;
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
-  min-height: 0;
-  background: var(--panel-base);
 }
-
-/* ---- View transition ------------------------------------------------ */
 
 .view-transition {
   min-height: 100%;
-  animation: view-fade-slide var(--dur) var(--ease) both;
+  animation: view-in var(--dur-medium) var(--ease-decelerate) both;
 }
 
-@keyframes view-fade-slide {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+@keyframes view-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .rail__item {
-    transform: none !important;
-  }
-  .view-transition {
-    animation: none !important;
-  }
+/* ---- Snackbar (M3) ------------------------------------------------- */
+.snackbar {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: var(--sp-6);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 48px;
+  padding: var(--sp-3) var(--sp-5) var(--sp-3) var(--sp-3);
+  border-radius: var(--shape-md);
+  background: var(--md-inverse-surface);
+  color: var(--md-inverse-on-surface);
+  box-shadow: var(--elev-3);
+  animation: snack-in var(--dur-long) var(--ease-spring);
+}
+
+.snackbar__icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+@keyframes snack-in {
+  from { opacity: 0; transform: translate(-50%, 24px) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, 0); }
 }

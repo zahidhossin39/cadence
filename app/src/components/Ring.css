@@ -1,0 +1,22 @@
+.ring {
+  position: relative;
+  flex: none;
+}
+
+.ring svg {
+  display: block;
+}
+
+.ring__arc {
+  transition:
+    stroke-dashoffset var(--dur-long) var(--ease-emphasized),
+    stroke var(--dur-medium) var(--ease-standard);
+}
+
+.ring__center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}

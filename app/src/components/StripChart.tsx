@@ -18,24 +18,21 @@ type Props = {
   height?: number;
 };
 
-const CSS_VAR_CACHE = new Map<string, string>();
-
+// Read live, not cached: the theme can change while the chart is mounted.
 function token(name: string): string {
-  const hit = CSS_VAR_CACHE.get(name);
-  if (hit) return hit;
-  const value = getComputedStyle(document.documentElement)
-    .getPropertyValue(name)
-    .trim();
-  CSS_VAR_CACHE.set(name, value);
-  return value;
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-export function StripChart({
-  samples,
-  nowMinute,
-  windowMinutes = 480,
-  height = 168,
-}: Props) {
+function withAlpha(hex: string, alpha: number): string {
+  const c = hex.replace("#", "");
+  if (c.length !== 6) return hex;
+  const r = parseInt(c.slice(0, 2), 16);
+  const g = parseInt(c.slice(2, 4), 16);
+  const b = parseInt(c.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export function StripChart({ samples, nowMinute, windowMinutes = 480, height = 150 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -44,8 +41,7 @@ export function StripChart({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Canvas is sized in device pixels and scaled back down, otherwise the
-    // hairlines that make this read as ruled paper come out soft on HiDPI.
+    // Sized in device pixels so lines stay crisp on HiDPI screens.
     const dpr = window.devicePixelRatio || 1;
     const rect = canvas.getBoundingClientRect();
     const w = rect.width;
@@ -55,149 +51,136 @@ export function StripChart({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const padTop = 34;
+    const padTop = 8;
     const padBottom = 22;
-    const padX = 0;
     const plotH = h - padTop - padBottom;
     const start = Math.max(0, nowMinute - windowMinutes);
     const span = Math.max(1, nowMinute - start);
-    const x = (minute: number) => padX + ((minute - start) / span) * (w - padX * 2);
+    const x = (minute: number) => ((minute - start) / span) * w;
     const baseline = padTop + plotH;
 
-    const rule = token("--rule-faint");
-    const ruleStrong = token("--rule");
-    const inkFaint = token("--ink-faint");
-    const advisory = token("--advisory");
-    const nominal = token("--nominal");
-    const accentFocus = token("--accent-focus") || advisory;
+    const grid = token("--md-outline-variant");
+    const label = token("--md-on-surface-variant");
+    const primary = token("--md-primary");
+    const tertiary = token("--md-tertiary");
+    const font = token("--font") || "sans-serif";
 
-    function toRgba(colorStr: string, alpha: number): string {
-      const clean = colorStr.replace("#", "").trim();
-      if (clean.length === 6) {
-        const r = parseInt(clean.substring(0, 2), 16);
-        const g = parseInt(clean.substring(2, 4), 16);
-        const b = parseInt(clean.substring(4, 6), 16);
-        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-      }
-      return colorStr;
-    }
-
-    // Hour rules + labels: the ruled paper under the trace.
-    ctx.font = `500 10px ${token("--font-label") || "sans-serif"}`;
+    // Hour labels with soft dotted guides.
+    ctx.font = `600 11px ${font}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
+    ctx.setLineDash([2, 4]);
     const firstHour = Math.ceil(start / 60);
     const lastHour = Math.floor(nowMinute / 60);
     for (let hour = firstHour; hour <= lastHour; hour++) {
       const px = Math.round(x(hour * 60)) + 0.5;
       ctx.beginPath();
-      ctx.strokeStyle = hour % 3 === 0 ? ruleStrong : rule;
+      ctx.strokeStyle = withAlpha(grid, 0.9);
       ctx.lineWidth = 1;
-      ctx.moveTo(px, padTop - 6);
-      ctx.lineTo(px, baseline + 5);
+      ctx.moveTo(px, padTop);
+      ctx.lineTo(px, baseline);
       ctx.stroke();
-      if (hour % 2 === 0) {
-        ctx.fillStyle = inkFaint;
-        ctx.fillText(String(hour).padStart(2, "0"), px, baseline + 9);
+      if (hour % 2 === 0 && px > 12 && px < w - 12) {
+        ctx.fillStyle = label;
+        const h12 = hour % 12 === 0 ? 12 : hour % 12;
+        ctx.fillText(`${h12}${hour < 12 ? "am" : "pm"}`, px, baseline + 7);
       }
     }
-
-    // Baseline rule.
-    ctx.beginPath();
-    ctx.strokeStyle = ruleStrong;
-    ctx.lineWidth = 1;
-    ctx.moveTo(0, Math.round(baseline) + 0.5);
-    ctx.lineTo(w, Math.round(baseline) + 0.5);
-    ctx.stroke();
+    ctx.setLineDash([]);
 
     const visible = samples.filter((s) => s.minute >= start && s.minute <= nowMinute);
+    const colW = Math.max(1, w / span);
 
-    // Break and away bands sit under the trace so the trace stays readable.
+    // Break moments as rounded apricot pills along the floor.
     for (const s of visible) {
-      if (s.kind === "active") continue;
-      const px = x(s.minute);
-      const pw = Math.max(1, (w - padX * 2) / span);
-      ctx.fillStyle = s.kind === "break" ? `${nominal}22` : `${ruleStrong}88`;
-      ctx.fillRect(px, padTop, pw, plotH);
+      if (s.kind !== "break") continue;
+      ctx.fillStyle = withAlpha(tertiary, 0.22);
+      ctx.fillRect(x(s.minute), padTop, colW, plotH);
     }
 
-    // The trace itself: a gradient-filled area under a 1.5px ink line.
+    // The activity wave: smoothed with quadratic midpoints so it reads
+    // like a calm tide rather than a seismograph.
     if (visible.length > 1) {
-      const point = (s: Sample) => ({
+      const pts = visible.map((s) => ({
         px: x(s.minute),
-        py: baseline - Math.max(0.02, Math.min(1, s.intensity)) * plotH,
-      });
+        py: baseline - (s.kind === "away" ? 0.02 : Math.max(0.04, Math.min(1, s.intensity))) * plotH * 0.92,
+      }));
+
+      const trace = () => {
+        ctx.moveTo(pts[0].px, pts[0].py);
+        for (let i = 1; i < pts.length; i++) {
+          const mx = (pts[i - 1].px + pts[i].px) / 2;
+          const my = (pts[i - 1].py + pts[i].py) / 2;
+          ctx.quadraticCurveTo(pts[i - 1].px, pts[i - 1].py, mx, my);
+        }
+        const last = pts[pts.length - 1];
+        ctx.lineTo(last.px, last.py);
+      };
 
       ctx.beginPath();
-      ctx.moveTo(point(visible[0]).px, baseline);
-      for (const s of visible) {
-        const p = point(s);
-        ctx.lineTo(p.px, p.py);
-      }
-      ctx.lineTo(point(visible[visible.length - 1]).px, baseline);
+      trace();
+      ctx.lineTo(pts[pts.length - 1].px, baseline);
+      ctx.lineTo(pts[0].px, baseline);
       ctx.closePath();
       const fill = ctx.createLinearGradient(0, padTop, 0, baseline);
-      fill.addColorStop(0, toRgba(accentFocus, 0.38));
-      fill.addColorStop(1, toRgba(accentFocus, 0.01));
+      fill.addColorStop(0, withAlpha(primary, 0.35));
+      fill.addColorStop(1, withAlpha(primary, 0));
       ctx.fillStyle = fill;
       ctx.fill();
 
       ctx.beginPath();
-      for (const [i, s] of visible.entries()) {
-        const p = point(s);
-        if (i === 0) ctx.moveTo(p.px, p.py);
-        else ctx.lineTo(p.px, p.py);
-      }
-      ctx.strokeStyle = accentFocus;
-      ctx.lineWidth = 1.5;
+      trace();
+      ctx.strokeStyle = primary;
+      ctx.lineWidth = 2.5;
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
       ctx.stroke();
     }
 
-    // The now cursor.
-    const nowX = Math.round(x(nowMinute)) + 0.5;
-    ctx.beginPath();
-    ctx.strokeStyle = accentFocus;
-    ctx.lineWidth = 1;
-    ctx.moveTo(nowX, padTop - 8);
-    ctx.lineTo(nowX, baseline);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.fillStyle = accentFocus;
-    ctx.arc(nowX, padTop - 8, 2.5, 0, Math.PI * 2);
-    ctx.fill();
+    // "Now" dot with a soft halo.
+    if (visible.length > 0) {
+      const last = visible[visible.length - 1];
+      const nx = x(nowMinute);
+      const ny =
+        baseline - (last.kind === "away" ? 0.02 : Math.max(0.04, Math.min(1, last.intensity))) * plotH * 0.92;
+      ctx.beginPath();
+      ctx.fillStyle = withAlpha(primary, 0.25);
+      ctx.arc(Math.min(nx, w - 8), ny, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.fillStyle = primary;
+      ctx.arc(Math.min(nx, w - 8), ny, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }, [samples, nowMinute, windowMinutes, height]);
 
   return (
-    <figure className="strip" style={{ height }}>
-      <canvas ref={ref} className="strip__canvas" />
-      <div className="strip__head">
-        <span className="legend">Activity trace · last {windowMinutes / 60}h</span>
+    <figure className="strip">
+      <figcaption className="strip__head">
+        <div>
+          <span className="title-m">Your rhythm</span>
+          <span className="body-s muted strip__sub">Last {windowMinutes / 60} hours</span>
+        </div>
         <div className="strip__key">
-          <span className="strip__key-item">
-            <span className="strip__swatch" data-key="active" />
-            <span className="legend">Input</span>
+          <span className="strip__key-item label-m">
+            <span className="strip__swatch" data-key="active" /> Activity
           </span>
-          <span className="strip__key-item">
-            <span className="strip__swatch" data-key="break" />
-            <span className="legend">Break</span>
-          </span>
-          <span className="strip__key-item">
-            <span className="strip__swatch" data-key="away" />
-            <span className="legend">Away</span>
+          <span className="strip__key-item label-m">
+            <span className="strip__swatch" data-key="break" /> Breaks
           </span>
         </div>
+      </figcaption>
+      <div className="strip__plot" style={{ height }}>
+        <canvas ref={ref} className="strip__canvas" aria-label="Activity over the last hours" role="img" />
+        {samples.length < 2 && (
+          <div className="strip__empty">
+            <span className="title-s">Your wave starts here</span>
+            <p className="body-s muted">
+              Give it a few minutes at the keyboard and your day starts drawing itself.
+            </p>
+          </div>
+        )}
       </div>
-      {samples.length === 0 && (
-        <div className="strip__empty">
-          <span className="strip__empty-title">No trace yet</span>
-          <p className="strip__empty-note">
-            The trace draws itself as you work. Give it a few minutes at the
-            keyboard and your day starts showing up here.
-          </p>
-        </div>
-      )}
     </figure>
   );
 }
