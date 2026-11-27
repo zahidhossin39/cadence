@@ -127,6 +127,21 @@ export function Overlay() {
       }
     }
 
+    // Dev-only: ?overlay=1&preview=active&channel=eyes renders a stage in a
+    // plain browser, so the overlay can be styled without triggering a break.
+    const params = new URLSearchParams(window.location.search);
+    const preview = params.get("preview") as Stage | null;
+    if (import.meta.env.DEV && preview) {
+      apply({
+        stage: preview,
+        channel: (params.get("channel") as Channel) ?? "eyes",
+        break_secs: 30,
+        skips_left: Number(params.get("skips") ?? 3),
+        hard_lock: params.get("lock") === "1",
+      });
+      return;
+    }
+
     // This window is spawned partway through the escalation, so the event that
     // created it has already fired by the time React mounts. Ask for the
     // current stage once on mount, otherwise the glow and banner stages render
