@@ -31,6 +31,14 @@ pub enum BreakStage {
 }
 
 impl BreakStage {
+    /// The stages that put an overlay window on screen.
+    pub fn shows_overlay(&self) -> bool {
+        matches!(
+            self,
+            BreakStage::Glow | BreakStage::Banner | BreakStage::Dim | BreakStage::Active
+        )
+    }
+
     pub fn as_str(&self) -> &'static str {
         match self {
             BreakStage::Counting => "counting",
@@ -258,6 +266,13 @@ pub fn start_engine(
                 }
 
                 check_and_apply_decay(&mut st.tasks, settings.task_decay_days);
+            }
+
+            // Safety net: an overlay window must never outlive its break. If no
+            // channel is mid-break, close any overlay still on screen, so a
+            // missed close can't leave a click-blocking window over the desktop.
+            if !st.eyes_state.stage.shows_overlay() && !st.move_state.stage.shows_overlay() {
+                overlay::hide_overlays(&app);
             }
 
             // Both of these touch the disk, and the vault write lands inside the

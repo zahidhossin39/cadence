@@ -7,6 +7,8 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::Manager;
 
 pub mod commands;
+#[cfg(debug_assertions)]
+mod devhooks;
 pub mod engine;
 pub mod fatigue;
 pub mod focus;
@@ -51,7 +53,14 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
-            let app_data_dir = app.path().app_data_dir().unwrap();
+            #[allow(unused_mut)]
+            let mut app_data_dir = app.path().app_data_dir().unwrap();
+            // Dev builds only: tests point this at a scratch folder so they
+            // never touch the user's real stats.
+            #[cfg(debug_assertions)]
+            if let Ok(dir) = std::env::var("CADENCE_DATA_DIR") {
+                app_data_dir = std::path::PathBuf::from(dir);
+            }
             let storage = store::Storage::new(app_data_dir);
             let settings = storage.load_settings();
             let state_data = storage.load_state();
@@ -106,8 +115,12 @@ pub fn run() {
 
                 let _ = app.handle().global_shortcut().on_shortcut(break_shortcut, move |app, _shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
-                        let state = app.state::<engine::SharedEngineState>();
-                        commands::take_break_now_impl(app, &state, "eyes");
+                        // Off the main thread for the same WebView2 reason as the command.
+                        let app = app.clone();
+                        std::thread::spawn(move || {
+                            let state = app.state::<engine::SharedEngineState>();
+                            commands::take_break_now_impl(&app, &state, "eyes");
+                        });
                     }
                 });
 
@@ -136,13 +149,18 @@ pub fn run() {
             win::start_key_monitor(tx);
             engine::start_engine(app.handle().clone(), engine_state, rx);
 
+            #[cfg(debug_assertions)]
+            devhooks::install(app.handle());
+
             let show = MenuItemBuilder::with_id("show", "Show").build(app)?;
+            // Always-available way out of a break, hard lock or not.
+            let end_break = MenuItemBuilder::with_id("end_break", "End break now").build(app)?;
             let pause_30 = MenuItemBuilder::with_id("pause_30", "Pause 30 min").build(app)?;
             let pause_tomorrow =
                 MenuItemBuilder::with_id("pause_tomorrow", "Pause until tomorrow").build(app)?;
             let quit = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
             let menu = MenuBuilder::new(app)
-                .items(&[&show, &pause_30, &pause_tomorrow, &quit])
+                .items(&[&show, &end_break, &pause_30, &pause_tomorrow, &quit])
                 .build()?;
 
             let icon = app
@@ -159,6 +177,10 @@ pub fn run() {
                             let _ = win.show();
                             let _ = win.set_focus();
                         }
+                    }
+                    "end_break" => {
+                        let state = app.state::<engine::SharedEngineState>();
+                        commands::end_break_now_impl(app, &state);
                     }
                     "pause_30" => pause_for(app, 1800),
                     "pause_tomorrow" => pause_for(app, secs_until_local_midnight()),

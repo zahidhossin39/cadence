@@ -45,13 +45,21 @@ pub fn show_overlays(app: &tauri::AppHandle, stage: &str) {
         let _ = window.set_size(Size::Physical(size));
         let _ = window.set_ignore_cursor_events(ignore_cursor);
         let _ = window.show();
+        // Keyboard focus, so Esc reaches the break screen even when the window
+        // already existed from the click-through glow stage.
+        if is_focused {
+            let _ = window.set_focus();
+        }
     }
 }
 
+/// Called every engine tick as a safety net, so it must be cheap when there is
+/// nothing to close. destroy() rather than close(): close() can be vetoed by a
+/// close-requested handler, and an overlay must always go.
 pub fn hide_overlays(app: &tauri::AppHandle) {
     for (label, window) in app.webview_windows() {
         if label.starts_with("overlay-") {
-            let _ = window.close();
+            let _ = window.destroy();
         }
     }
 }

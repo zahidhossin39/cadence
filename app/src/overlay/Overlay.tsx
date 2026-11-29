@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Settings } from "../types";
 import { chime } from "../sound";
 import { Ring } from "../components/Ring";
@@ -37,6 +38,9 @@ const MOVE_ACTIONS = [
   "Stand, reach overhead, and lean gently to each side.",
   "Walk somewhere and get a glass of water.",
 ];
+
+const isPreview =
+  import.meta.env.DEV && new URLSearchParams(window.location.search).has("preview");
 
 function pick(list: string[], seed: number) {
   return list[Math.abs(seed) % list.length];
@@ -166,6 +170,21 @@ export function Overlay() {
     return () => window.clearInterval(id);
   }, [stage]);
 
+  // Safety net: every 2s ask the backend whether a break is still running.
+  // If not, this window should not exist, so it closes itself. The backend
+  // also sweeps stray overlays each tick; this covers the window's side.
+  useEffect(() => {
+    if (stage === "idle" || isPreview) return;
+    const id = window.setInterval(() => {
+      invoke<StagePayload | null>("get_break_stage")
+        .then((p) => {
+          if (!p) getCurrentWindow().destroy().catch(() => {});
+        })
+        .catch(() => {});
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, [stage]);
+
   const canSkipOutright = skipsLeft > 0 && !hardLock;
 
   function dismiss(force = false) {
@@ -173,7 +192,7 @@ export function Overlay() {
   }
 
   function beginHold() {
-    if (hardLock || canSkipOutright) return;
+    if (canSkipOutright) return;
     setHolding(true);
     holdTimer.current = window.setTimeout(() => dismiss(true), 3000);
   }
@@ -252,37 +271,35 @@ export function Overlay() {
         </div>
 
         <div className="ov__foot">
-          {hardLock ? (
-            <span className="ov__locked">
-              <Icon name="lock" size={16} />
-              Hard lock is on. This one runs to the end.
+          <button
+            className="ov__dismiss"
+            onClick={canSkipOutright ? () => dismiss(false) : undefined}
+            onMouseDown={beginHold}
+            onMouseUp={cancelHold}
+            onMouseLeave={cancelHold}
+            onTouchStart={beginHold}
+            onTouchEnd={cancelHold}
+          >
+            <span className={`ov__hold ${holding ? "is-holding" : ""}`} />
+            {canSkipOutright && <span className="ov__key">Esc</span>}
+            <span className="ov__dismiss-label">
+              {canSkipOutright ? "Skip this break" : hardLock ? "Hold to end" : "Hold to override"}
             </span>
-          ) : (
-            <>
-              <button
-                className="ov__dismiss"
-                onClick={canSkipOutright ? () => dismiss(false) : undefined}
-                onMouseDown={beginHold}
-                onMouseUp={cancelHold}
-                onMouseLeave={cancelHold}
-              >
-                <span className={`ov__hold ${holding ? "is-holding" : ""}`} />
-                <span className="ov__key">Esc</span>
-                <span className="ov__dismiss-label">
-                  {canSkipOutright ? "Skip this break" : "Hold to override"}
-                </span>
-              </button>
-              <p className="ov__budget">
-                {canSkipOutright ? (
-                  <>
-                    <strong>{skipsLeft}</strong> skip{skipsLeft === 1 ? "" : "s"} left today
-                  </>
-                ) : (
-                  <>Skips are used up for today. Hold for three seconds to override.</>
-                )}
-              </p>
-            </>
-          )}
+          </button>
+          <p className="ov__budget">
+            {hardLock ? (
+              <span className="ov__locked">
+                <Icon name="lock" size={14} />
+                Hard lock is on. Hold for three seconds if you really need to go.
+              </span>
+            ) : canSkipOutright ? (
+              <>
+                <strong>{skipsLeft}</strong> skip{skipsLeft === 1 ? "" : "s"} left today
+              </>
+            ) : (
+              <>Skips are used up for today. Hold for three seconds to override.</>
+            )}
+          </p>
         </div>
       </div>
     </div>

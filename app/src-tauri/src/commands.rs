@@ -41,7 +41,7 @@ pub fn get_snapshot(state: State<'_, SharedEngineState>) -> Result<LiveSnapshot,
 /// break-stage event that spawned it has already been emitted. Without this it
 /// would sit blank until the next transition, which is why the glow and banner
 /// stages never appeared on screen.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn get_break_stage(
     state: State<'_, SharedEngineState>,
 ) -> Result<Option<BreakStagePayload>, String> {
@@ -114,7 +114,8 @@ pub fn set_last_view(view: String, state: State<'_, SharedEngineState>) -> Resul
     Ok(())
 }
 
-#[tauri::command]
+// async so a busy main thread can never stand between the user and the exit.
+#[tauri::command(async)]
 pub fn skip_break(
     channel: String,
     force: Option<bool>,
@@ -123,8 +124,11 @@ pub fn skip_break(
 ) -> Result<bool, String> {
     let mut s = state.lock().unwrap();
     let settings = s.settings.clone();
+    let force = force.unwrap_or(false);
 
-    if settings.hard_lock {
+    // Hard lock removes Esc and the one-click skip, but the three-second hold
+    // (force) always works: a break must never trap someone at their desk.
+    if settings.hard_lock && !force {
         return Ok(false);
     }
 
@@ -132,7 +136,7 @@ pub fn skip_break(
     // the overlay makes the user hold the control for three seconds and sends
     // force, which is deliberate friction rather than a hard refusal.
     let over_budget = s.day_state.skips_used >= settings.skip_budget_per_day;
-    if over_budget && !force.unwrap_or(false) {
+    if over_budget && !force {
         return Ok(false);
     }
 
@@ -151,6 +155,7 @@ pub fn skip_break(
         s.day_state.move_breaks_skipped += 1;
         s.move_state = ChannelState::new(settings.move_interval_secs);
     }
+    drop(s);
 
     overlay::hide_overlays(&app);
 
@@ -164,6 +169,37 @@ pub fn skip_break(
     );
 
     Ok(true)
+}
+
+/// Emergency exit from the tray. Ends every running break whatever the
+/// settings say (hard lock included) and never spends the skip budget.
+pub fn end_break_now_impl(app: &AppHandle, state: &SharedEngineState) {
+    let mut ended: Vec<&'static str> = Vec::new();
+    {
+        let mut s = state.lock().unwrap();
+        let settings = s.settings.clone();
+        if s.eyes_state.stage.shows_overlay() {
+            s.day_state.eye_breaks_skipped += 1;
+            s.eyes_state = ChannelState::new(settings.eye_interval_secs);
+            ended.push("eyes");
+        }
+        if s.move_state.stage.shows_overlay() {
+            s.day_state.move_breaks_skipped += 1;
+            s.move_state = ChannelState::new(settings.move_interval_secs);
+            ended.push("move");
+        }
+    }
+    overlay::hide_overlays(app);
+    for channel in ended {
+        let _ = app.emit(
+            "break-ended",
+            BreakEndedPayload {
+                channel,
+                verified: false,
+                skipped: true,
+            },
+        );
+    }
 }
 
 pub fn take_break_now_impl(app: &AppHandle, state: &SharedEngineState, channel: &str) {
@@ -204,7 +240,10 @@ pub fn take_break_now_impl(app: &AppHandle, state: &SharedEngineState, channel: 
     let _ = app.emit("break-stage", payload);
 }
 
-#[tauri::command]
+// async: runs off the main thread. Building the overlay window inside a
+// blocking command on the main thread deadlocks WebView2 on Windows, which
+// froze the app and left the overlay covering the screen.
+#[tauri::command(async)]
 pub fn take_break_now(
     channel: String,
     app: AppHandle,
