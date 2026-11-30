@@ -78,3 +78,25 @@ Same four stages (glow → banner → dim → active), restyled: soft edge glow 
 the channel color, a pill banner, a tinted dimming veil, and a large ring
 countdown with a breathing orb during eye rests. It only ever gets darker,
 never brighter.
+
+The overlay must never outlive its break. It's built off the main thread
+(building a window inside a blocking command deadlocked WebView2 and locked
+the screen). The engine sweeps stray overlays every tick, and the tray's
+"End break now" plus a 3-second hold always get you out, Hard lock included.
+`app/scripts/overlay-check.ps1` guards this.
+
+## Android
+
+Same Tauri app and Rust engine. On a phone:
+
+- The rail becomes an M3 bottom navigation bar, and pages drop to one column.
+- There's no glow, banner or dim. A due break waits as "due" on Today, and
+  the break screen is drawn inside the app. Finishing the timer counts it.
+- Reminders are scheduled with Android as notifications (`src/mobile/
+  reminders.ts`), so they fire even after the OS pauses the app.
+- Desktop-only features are hidden or compiled out: tray, hotkeys,
+  autostart, Obsidian vault, typing-rhythm fatigue, Hard lock, the rhythm
+  chart.
+
+Build with `app/scripts/build-android.ps1`. It writes `Cadence.apk` to the
+repo root.

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { IS_MOBILE } from "../platform";
 import { invoke } from "@tauri-apps/api/core";
 import { Icon } from "./Icon";
 import { Settings } from "../types";
@@ -14,7 +15,9 @@ const STEPS = [
     icon: "leaf",
     tone: "primary",
     title: "Breaks that wait for you",
-    text: "Cadence times eye rests and movement breaks to land in the natural pauses of your work, never mid-thought.",
+    text: IS_MOBILE
+      ? "Cadence reminds you to rest your eyes and move, with a gentle notification when each break is due."
+      : "Cadence times eye rests and movement breaks to land in the natural pauses of your work, never mid-thought.",
   },
   {
     icon: "today",
@@ -26,13 +29,17 @@ const STEPS = [
     icon: "flame",
     tone: "focus",
     title: "Build a gentle streak",
-    text: "Breaks only count when you actually step away. A small daily skip budget keeps you honest without nagging.",
+    text: IS_MOBILE
+      ? "Every finished break builds your streak. A small daily skip budget keeps you honest without nagging."
+      : "Breaks only count when you actually step away. A small daily skip budget keeps you honest without nagging.",
   },
   {
     icon: "shield",
     tone: "primary",
     title: "Private by design",
-    text: "Only the timing between keystrokes is measured, never which keys. No account, no network, nothing leaves this PC.",
+    text: IS_MOBILE
+      ? "No account, no network. Your breaks, tasks and history stay on this phone."
+      : "Only the timing between keystrokes is measured, never which keys. No account, no network, nothing leaves this PC.",
   },
 ];
 

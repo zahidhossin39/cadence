@@ -7,6 +7,7 @@ import { chime } from "../sound";
 import { Ring } from "../components/Ring";
 import { Icon } from "../components/Icon";
 import "./Overlay.css";
+import { IS_MOBILE } from "../platform";
 
 export type Stage = "idle" | "glow" | "banner" | "dim" | "active";
 export type Channel = "eyes" | "move";
@@ -284,7 +285,7 @@ export function Overlay({ embedded = false }: { embedded?: boolean } = {}) {
             onTouchEnd={cancelHold}
           >
             <span className={`ov__hold ${holding ? "is-holding" : ""}`} />
-            {canSkipOutright && <span className="ov__key">Esc</span>}
+            {canSkipOutright && !IS_MOBILE && <span className="ov__key">Esc</span>}
             <span className="ov__dismiss-label">
               {canSkipOutright ? "Skip this break" : hardLock ? "Hold to end" : "Hold to override"}
             </span>

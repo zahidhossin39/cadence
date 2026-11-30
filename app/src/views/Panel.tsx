@@ -43,10 +43,12 @@ function phaseCopy(phase: string): { chip: string | null; text: string } {
   switch (phase) {
     case "due":
     case "waiting_for_seam":
-      return {
-        chip: "Due · waiting for a pause",
-        text: "Holding off until you pause, so it never cuts you off mid-thought.",
-      };
+      return IS_MOBILE
+        ? { chip: "Ready", text: "Start it when you're ready, or push it back a few minutes." }
+        : {
+            chip: "Due · waiting for a pause",
+            text: "Holding off until you pause, so it never cuts you off mid-thought.",
+          };
     case "glow":
     case "banner":
       return {

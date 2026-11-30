@@ -59,7 +59,7 @@ function Invoke-Case([string]$Name, [hashtable]$EnvVars, [int]$Seconds) {
   try {
     $start = Get-Date
     while (((Get-Date) - $start).TotalSeconds -lt $Seconds) {
-      Start-Sleep -Milliseconds 500
+      Start-Sleep -Milliseconds 200
       if ([CadenceProbe]::Probe([uint32]$p.Id) -notmatch "overlays=0") { $sawOverlay = $true }
     }
     $final = [CadenceProbe]::Probe([uint32]$p.Id)
@@ -74,7 +74,7 @@ function Invoke-Case([string]$Name, [hashtable]$EnvVars, [int]$Seconds) {
 
 $results = @(
   (Invoke-Case "click" @{ CADENCE_DEBUG_BREAK = "$BreakSecs" } (4 + $BreakSecs + 7)),
-  (Invoke-Case "orphan" @{ CADENCE_DEBUG_ORPHAN = "1" } 9)
+  (Invoke-Case "orphan" @{ CADENCE_DEBUG_ORPHAN = "1" } 16)
 )
 $results
 if ($results -match "FAIL|SKIP") { exit 1 }

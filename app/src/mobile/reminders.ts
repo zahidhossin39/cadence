@@ -50,13 +50,21 @@ export function syncReminders(snap: LiveSnapshot) {
     ["move", snap.move_channel],
   ];
   for (const [key, ch] of pairs) {
-    if (ch.phase !== "counting" || ch.seconds_remaining <= 0) {
-      // Due or running: the app is open and showing it, nothing to schedule.
-      clear(key);
+    const prev = scheduledAt[key];
+
+    if (ch.phase === "active") {
+      // Started early: the pending reminder would now arrive mid-break or
+      // after it, so drop it. If its time has already come, leave it alone.
+      if (prev !== undefined && prev > now + 5_000) clear(key);
       continue;
     }
+    if (ch.phase !== "counting" || ch.seconds_remaining <= 0) {
+      // "due": never cancel here. The engine reaches due at the same moment
+      // the alarm fires, and cancelling then swallowed the notification.
+      continue;
+    }
+
     const due = now + ch.seconds_remaining * 1000;
-    const prev = scheduledAt[key];
     if (prev !== undefined && Math.abs(prev - due) < 60_000) continue;
     if (prev !== undefined) cancel([CHANNELS[key].id]).catch(() => {});
     scheduledAt[key] = due;
