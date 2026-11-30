@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { IS_MOBILE } from "../platform";
 import { invoke } from "@tauri-apps/api/core";
 import { StripChart, Sample } from "../components/StripChart";
 import { Ring } from "../components/Ring";
@@ -55,13 +56,15 @@ function phaseCopy(phase: string): { chip: string | null; text: string } {
     case "dim":
       return { chip: "Starting now", text: "The screen is dimming. Let your shoulders drop." };
     case "active":
-      return { chip: "On a break", text: "Step away. Credit counts once you actually stop typing." };
+      return { chip: "On a break", text: IS_MOBILE ? "Put the phone down. The break screen counts it." : "Step away. Credit counts once you actually stop typing." };
     case "verifying":
       return { chip: "Checking", text: "Making sure you really took it." };
     default:
       return {
         chip: null,
-        text: "Counting while you work. It pauses on its own when you step away.",
+        text: IS_MOBILE
+          ? "Counting down. You'll get a notification when it's time."
+          : "Counting while you work. It pauses on its own when you step away.",
       };
   }
 }
@@ -334,16 +337,21 @@ export function PanelView({ snapshot, settings, samples, nowMinute }: PanelViewP
           <div className="stat__body">
             <span className="label-l">Energy</span>
             <span className="body-m muted">{energyWord}</span>
-            <span className="body-s muted stat__rhythm">
-              <Icon name="keyboard" size={14} /> {rhythm}
-            </span>
+            {!IS_MOBILE && (
+              <span className="body-s muted stat__rhythm">
+                <Icon name="keyboard" size={14} /> {rhythm}
+              </span>
+            )}
           </div>
         </article>
       </section>
 
+      {/* The rhythm wave is built from keyboard and mouse activity, which a phone does not expose. */}
+      {!IS_MOBILE && (
       <section className="card today__chart rise">
         <StripChart samples={samples} nowMinute={nowMinute} />
       </section>
+      )}
     </div>
   );
 }

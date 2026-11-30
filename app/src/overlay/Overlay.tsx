@@ -52,7 +52,9 @@ function clock(total: number) {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-export function Overlay() {
+// embedded: drawn inside the main window (Android) instead of in its own
+// overlay window, so it must never touch the window it lives in.
+export function Overlay({ embedded = false }: { embedded?: boolean } = {}) {
   const [stage, setStage] = useState<Stage>("idle");
   const [channel, setChannel] = useState<Channel>("eyes");
   const [total, setTotal] = useState(30);
@@ -115,6 +117,7 @@ export function Overlay() {
   }, [stage, left]);
 
   useEffect(() => {
+    if (embedded) return;
     document.body.classList.add("is-overlay");
     return () => document.body.classList.remove("is-overlay");
   }, []);
@@ -174,7 +177,7 @@ export function Overlay() {
   // If not, this window should not exist, so it closes itself. The backend
   // also sweeps stray overlays each tick; this covers the window's side.
   useEffect(() => {
-    if (stage === "idle" || isPreview) return;
+    if (stage === "idle" || isPreview || embedded) return;
     const id = window.setInterval(() => {
       invoke<StagePayload | null>("get_break_stage")
         .then((p) => {
@@ -226,7 +229,7 @@ export function Overlay() {
   const progress = total > 0 ? (total - left) / total : 0;
 
   return (
-    <div className={`ov is-${stage}`} data-state={lamp} data-channel={channel}>
+    <div className={`ov is-${stage} ${embedded ? "ov--embedded" : ""}`} data-state={lamp} data-channel={channel}>
       <div className="ov__glow" />
       <div className="ov__veil" />
 

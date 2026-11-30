@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { IS_MOBILE } from "../platform";
 import { invoke } from "@tauri-apps/api/core";
 import { Toggle } from "../components/Toggle";
 import { Field } from "../components/Field";
@@ -153,8 +154,9 @@ export function SettingsView({ settings, onSettingsUpdated }: SettingsViewProps)
           onChange={(v) => setValue("daily_break_goal", v)} />
       </Section>
 
-      <Section icon="bell" title="Gentle interruptions" subtitle="How breaks find the right moment.">
-        <Toggle id="adaptive_fatigue" label="Adapt to tiredness" checked={local.adaptive_fatigue}
+      <Section icon="bell" title="Gentle interruptions" subtitle={IS_MOBILE ? "How breaks sound." : "How breaks find the right moment."}>
+        {!IS_MOBILE && (<>
+<Toggle id="adaptive_fatigue" label="Adapt to tiredness" checked={local.adaptive_fatigue}
           helpText="Brings breaks forward by up to a quarter when your typing rhythm says you're getting tired."
           onChange={(v) => setValue("adaptive_fatigue", v)} />
         <Field id="seam_max_defer" label="Wait for a pause, at most" value={toMin(local.seam_max_defer_secs)} unit="min" step={0.5}
@@ -172,27 +174,34 @@ export function SettingsView({ settings, onSettingsUpdated }: SettingsViewProps)
         <Field id="escalation_dim" label="Dim before start" value={local.escalation_dim_secs} unit="sec" step={5} min={5}
           helpText="How long the screen dims before the break begins."
           onChange={(v) => setSecs("escalation_dim_secs", v)} />
+</>)}
         <Toggle id="sound_enabled" label="Soft chimes" checked={local.sound_enabled}
           helpText="A gentle two-note chime when a break starts and ends."
           onChange={(v) => setValue("sound_enabled", v)} />
-        <Toggle id="dnd_when_fullscreen" label="Respect fullscreen" checked={local.dnd_when_fullscreen}
+        {!IS_MOBILE && (<>
+<Toggle id="dnd_when_fullscreen" label="Respect fullscreen" checked={local.dnd_when_fullscreen}
           helpText="Hold breaks while a fullscreen app or presentation is running."
           onChange={(v) => setValue("dnd_when_fullscreen", v)} />
         <Toggle id="hotkeys_enabled" label="Keyboard shortcuts" checked={local.hotkeys_enabled}
           helpText="Ctrl+Alt+B takes a break, Ctrl+Alt+F toggles focus, Ctrl+Alt+C shows or hides Cadence."
           onChange={(v) => setValue("hotkeys_enabled", v)} />
+</>)}
       </Section>
 
       <Section icon="lock" title="Commitment" subtitle="How firmly breaks hold you to them.">
-        <Toggle id="hard_lock" label="Hard lock" checked={local.hard_lock}
+        {!IS_MOBILE && (<>
+<Toggle id="hard_lock" label="Hard lock" checked={local.hard_lock}
           helpText="Once a break starts, it can't be dismissed. Only turn this on if you really want to be stopped."
           onChange={(v) => setValue("hard_lock", v)} />
+</>)}
         <Field id="skip_budget" label="Free skips per day" value={local.skip_budget_per_day} unit="skips" step={1} min={0}
           helpText="After these, you can still get out, but you'll need to hold the button for three seconds."
           onChange={(v) => setValue("skip_budget_per_day", v)} />
-        <Field id="idle_reset" label="Away counts as a break after" value={toMin(local.idle_reset_secs)} unit="min" step={1} min={1}
+        {!IS_MOBILE && (<>
+<Field id="idle_reset" label="Away counts as a break after" value={toMin(local.idle_reset_secs)} unit="min" step={1} min={1}
           helpText="Step away this long and both timers reset. You get credit for it."
           onChange={(m) => setMins("idle_reset_secs", m)} />
+</>)}
       </Section>
 
       <Section icon="tasks" title="Tasks" subtitle="Keep the list short and kind.">
@@ -204,7 +213,8 @@ export function SettingsView({ settings, onSettingsUpdated }: SettingsViewProps)
           onChange={(v) => setValue("task_decay_days", v)} />
       </Section>
 
-      <Section icon="folder" title="Obsidian vault" subtitle="Sync notes into a local folder.">
+      {!IS_MOBILE && (<>
+<Section icon="folder" title="Obsidian vault" subtitle="Sync notes into a local folder.">
         <div className="setting-row is-static vault">
           <div className="setting-row__text">
             <span className="title-s">Vault folder</span>
@@ -218,19 +228,28 @@ export function SettingsView({ settings, onSettingsUpdated }: SettingsViewProps)
           </button>
         </div>
       </Section>
+</>)}
 
-      <Section icon="shield" title="Privacy and startup">
+      <Section icon="shield" title={IS_MOBILE ? "Privacy" : "Privacy and startup"}>
         <div className="privacy">
           <Icon name="shield" size={20} />
           <p className="body-m">
-            Cadence only measures the <strong>rhythm</strong> of your typing, the gaps between keys, to notice when
-            you're getting tired. Which keys you press is never read or stored. No account, no network, nothing leaves
-            this machine.
+            {IS_MOBILE ? (
+              <>No account, no network. Your breaks, tasks and history stay on this phone.</>
+            ) : (
+              <>
+                Cadence only measures the <strong>rhythm</strong> of your typing, the gaps between keys, to notice when
+                you're getting tired. Which keys you press is never read or stored. No account, no network, nothing
+                leaves this machine.
+              </>
+            )}
           </p>
         </div>
-        <Toggle id="autostart" label="Start with Windows" checked={local.autostart}
+        {!IS_MOBILE && (<>
+<Toggle id="autostart" label="Start with Windows" checked={local.autostart}
           helpText="Open Cadence automatically when you log in."
           onChange={(v) => setValue("autostart", v)} />
+</>)}
       </Section>
     </div>
   );

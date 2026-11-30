@@ -2,7 +2,9 @@ use chrono::{Local, Utc};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri_plugin_notification::NotificationExt;
+#[cfg(desktop)]
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
+#[cfg(desktop)]
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::Manager;
 
@@ -21,6 +23,7 @@ pub mod win;
 /// Pausing has to reset the stage, not just push the clock out. Adding seconds
 /// to a channel already mid-escalation leaves the overlay on screen and the
 /// lamp lit, which is the opposite of what "pause" means.
+#[cfg(desktop)]
 fn pause_for(app: &tauri::AppHandle, secs: u64) {
     if let Some(state) = app.try_state::<engine::SharedEngineState>() {
         let mut s = state.lock().unwrap();
@@ -30,6 +33,7 @@ fn pause_for(app: &tauri::AppHandle, secs: u64) {
     overlay::hide_overlays(app);
 }
 
+#[cfg(desktop)]
 fn secs_until_local_midnight() -> u64 {
     let now = Local::now();
     let tomorrow = (now + chrono::Duration::days(1))
@@ -43,15 +47,21 @@ static TRAY_HINT_SHOWN: AtomicBool = AtomicBool::new(false);
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_dialog::init());
+
+    // Login items and global hotkeys only exist on desktop.
+    #[cfg(desktop)]
+    let builder = builder
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--autostart"]),
         ))
-        .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build());
+
+    builder
         .setup(|app| {
             #[allow(unused_mut)]
             let mut app_data_dir = app.path().app_data_dir().unwrap();
@@ -96,6 +106,7 @@ pub fn run() {
                 },
             }));
 
+            #[cfg(desktop)]
             {
                 use tauri_plugin_autostart::ManagerExt;
                 let launcher = app.autolaunch();
@@ -105,6 +116,7 @@ pub fn run() {
 
             app.manage(engine_state.clone());
 
+            #[cfg(desktop)]
             if settings.hotkeys_enabled {
                 use std::str::FromStr;
                 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
@@ -152,62 +164,66 @@ pub fn run() {
             #[cfg(debug_assertions)]
             devhooks::install(app.handle());
 
-            let show = MenuItemBuilder::with_id("show", "Show").build(app)?;
-            // Always-available way out of a break, hard lock or not.
-            let end_break = MenuItemBuilder::with_id("end_break", "End break now").build(app)?;
-            let pause_30 = MenuItemBuilder::with_id("pause_30", "Pause 30 min").build(app)?;
-            let pause_tomorrow =
-                MenuItemBuilder::with_id("pause_tomorrow", "Pause until tomorrow").build(app)?;
-            let quit = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
-            let menu = MenuBuilder::new(app)
-                .items(&[&show, &end_break, &pause_30, &pause_tomorrow, &quit])
-                .build()?;
+            // Tray menu: desktop only.
+            #[cfg(desktop)]
+            {
+                let show = MenuItemBuilder::with_id("show", "Show").build(app)?;
+                // Always-available way out of a break, hard lock or not.
+                let end_break = MenuItemBuilder::with_id("end_break", "End break now").build(app)?;
+                let pause_30 = MenuItemBuilder::with_id("pause_30", "Pause 30 min").build(app)?;
+                let pause_tomorrow =
+                    MenuItemBuilder::with_id("pause_tomorrow", "Pause until tomorrow").build(app)?;
+                let quit = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
+                let menu = MenuBuilder::new(app)
+                    .items(&[&show, &end_break, &pause_30, &pause_tomorrow, &quit])
+                    .build()?;
 
-            let icon = app
-                .default_window_icon()
-                .cloned()
-                .expect("Default window icon missing");
+                let icon = app
+                    .default_window_icon()
+                    .cloned()
+                    .expect("Default window icon missing");
 
-            let _tray = TrayIconBuilder::new()
-                .icon(icon)
-                .menu(&menu)
-                .on_menu_event(|app, event| match event.id.as_ref() {
-                    "show" => {
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                        }
-                    }
-                    "end_break" => {
-                        let state = app.state::<engine::SharedEngineState>();
-                        commands::end_break_now_impl(app, &state);
-                    }
-                    "pause_30" => pause_for(app, 1800),
-                    "pause_tomorrow" => pause_for(app, secs_until_local_midnight()),
-                    "quit" => {
-                        app.exit(0);
-                    }
-                    _ => {}
-                })
-                .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click {
-                        button: MouseButton::Left,
-                        button_state: MouseButtonState::Up,
-                        ..
-                    } = event
-                    {
-                        let app = tray.app_handle();
-                        if let Some(win) = app.get_webview_window("main") {
-                            if win.is_visible().unwrap_or(false) {
-                                let _ = win.hide();
-                            } else {
+                let _tray = TrayIconBuilder::new()
+                    .icon(icon)
+                    .menu(&menu)
+                    .on_menu_event(|app, event| match event.id.as_ref() {
+                        "show" => {
+                            if let Some(win) = app.get_webview_window("main") {
                                 let _ = win.show();
                                 let _ = win.set_focus();
                             }
                         }
-                    }
-                })
-                .build(app)?;
+                        "end_break" => {
+                            let state = app.state::<engine::SharedEngineState>();
+                            commands::end_break_now_impl(app, &state);
+                        }
+                        "pause_30" => pause_for(app, 1800),
+                        "pause_tomorrow" => pause_for(app, secs_until_local_midnight()),
+                        "quit" => {
+                            app.exit(0);
+                        }
+                        _ => {}
+                    })
+                    .on_tray_icon_event(|tray, event| {
+                        if let TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            ..
+                        } = event
+                        {
+                            let app = tray.app_handle();
+                            if let Some(win) = app.get_webview_window("main") {
+                                if win.is_visible().unwrap_or(false) {
+                                    let _ = win.hide();
+                                } else {
+                                    let _ = win.show();
+                                    let _ = win.set_focus();
+                                }
+                            }
+                        }
+                    })
+                    .build(app)?;
+            }
 
             Ok(())
         })

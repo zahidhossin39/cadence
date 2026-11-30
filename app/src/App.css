@@ -199,3 +199,33 @@
   from { opacity: 0; transform: translate(-50%, 24px) scale(0.96); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
+
+/* ---- Phone layout ---------------------------------------------------
+   The rail turns into an M3 bottom navigation bar (thumb reach), and every
+   page drops to one column with tighter margins. Triggered by width so a
+   narrow desktop window gets it too. */
+@media (max-width: 720px) {
+  .app-shell { flex-direction: column; height: 100dvh; }
+
+  .rail {
+    order: 2;
+    width: 100%;
+    flex-direction: row;
+    padding: var(--sp-3) 0 calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+  }
+  .rail__brand, .rail__search { display: none; }
+  .rail__items { flex-direction: row; justify-content: space-around; gap: 0; }
+  .rail__item { flex: 1; }
+
+  .view-container { order: 1; padding-top: env(safe-area-inset-top, 0px); }
+  .snackbar { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 32px); }
+}
+
+/* ---- In-app break screen (Android) ---------------------------------- */
+.mobile-break {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: var(--md-surface-container-lowest);
+  animation: view-in var(--dur-long) var(--ease-decelerate) both;
+}

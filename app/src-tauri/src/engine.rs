@@ -339,9 +339,21 @@ fn tick_channel(
                 channel.seconds_remaining -= 1;
             }
             if channel.seconds_remaining == 0 {
-                channel.stage = BreakStage::WaitingForSeam;
-                channel.waiting_seam_elapsed = 0;
-                channel.last_process_when_due = current_process.map(|s| s.to_string());
+                // Phones have no idle or active-window signal and no overlay
+                // windows, so a due break waits in "due" until the user starts
+                // it or pushes it back. The reminder itself is a notification
+                // the frontend schedules with the OS (src/mobile/reminders.ts).
+                #[cfg(mobile)]
+                {
+                    let _ = current_process;
+                    transition_stage(app, channel_name, channel, BreakStage::Due, 0, skips_left, settings.hard_lock);
+                }
+                #[cfg(desktop)]
+                {
+                    channel.stage = BreakStage::WaitingForSeam;
+                    channel.waiting_seam_elapsed = 0;
+                    channel.last_process_when_due = current_process.map(|s| s.to_string());
+                }
             }
         }
         BreakStage::WaitingForSeam => {
@@ -390,7 +402,13 @@ fn tick_channel(
             if channel.seconds_remaining > 0 {
                 channel.seconds_remaining -= 1;
             } else {
+                // Desktop checks the user actually stepped away (input idle).
+                // A phone gives no such signal: finishing the timer on the
+                // break screen counts.
+                #[cfg(desktop)]
                 let is_verified = channel.active_idle_secs_above_3 >= (channel.active_total_secs * 8 / 10);
+                #[cfg(mobile)]
+                let is_verified = true;
                 if is_verified {
                     *breaks_taken += 1;
                     *battery = (*battery + (break_secs as f32 * 0.5)).min(100.0);

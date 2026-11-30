@@ -10,6 +10,9 @@ import { SettingsView } from "./views/Settings";
 import { CommandPalette, openPalette } from "./components/CommandPalette";
 import { Onboarding } from "./components/Onboarding";
 import { Icon } from "./components/Icon";
+import { Overlay } from "./overlay/Overlay";
+import { IS_MOBILE } from "./platform";
+import { initReminders, syncReminders } from "./mobile/reminders";
 import "./App.css";
 
 type Tab = "panel" | "tasks" | "log" | "settings";
@@ -52,6 +55,7 @@ export default function App() {
   const cheerRef = useRef(-1);
 
   useEffect(() => {
+    if (IS_MOBILE) initReminders();
     invoke<LiveSnapshot>("get_snapshot").then(setSnapshot).catch(() => {});
     invoke<Settings>("get_settings")
       .then((cfg) => {
@@ -66,6 +70,7 @@ export default function App() {
     const unlisten = listen<LiveSnapshot>("tick", (event) => {
       const snap = event.payload;
       setSnapshot(snap);
+      if (IS_MOBILE) syncReminders(snap);
 
       const now = new Date();
       const currentMinute = now.getHours() * 60 + now.getMinutes();
@@ -120,6 +125,9 @@ export default function App() {
   }, [settings?.theme_accent]);
 
   const nowMinute = new Date().getHours() * 60 + new Date().getMinutes();
+  // Phones have no overlay windows: the break screen is drawn in the app.
+  const breakRunning =
+    snapshot?.eyes_channel.phase === "active" || snapshot?.move_channel.phase === "active";
 
   return (
     <div className="app-shell">
@@ -155,7 +163,7 @@ export default function App() {
           })}
         </div>
 
-        <button
+        {!IS_MOBILE && <button
           type="button"
           className="rail__search icon-btn state"
           onClick={openPalette}
@@ -163,7 +171,7 @@ export default function App() {
           title="Command palette · Ctrl+K"
         >
           <Icon name="search" size={20} />
-        </button>
+        </button>}
       </nav>
 
       <main className="view-container">
@@ -190,6 +198,12 @@ export default function App() {
             <Icon name="sparkle" size={18} />
           </span>
           <span className="body-m">{toast.text}</span>
+        </div>
+      )}
+
+      {IS_MOBILE && breakRunning && (
+        <div className="mobile-break">
+          <Overlay embedded />
         </div>
       )}
 

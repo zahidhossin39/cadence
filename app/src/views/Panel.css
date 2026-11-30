@@ -334,3 +334,21 @@
 }
 
 .hero[data-channel="move"] .btn--text { color: var(--md-tertiary); }
+
+/* Phone: stats stack in one column, side-by-side icon and text. */
+@media (max-width: 600px) {
+  .today__stats { grid-template-columns: 1fr; gap: var(--sp-2); }
+  .stat { flex-direction: row; align-items: center; padding: var(--sp-4); }
+  /* The hero stacks: ring on top, details and actions full width below. */
+  .hero { flex-direction: column; align-items: stretch; gap: var(--sp-5); padding: var(--sp-5); }
+  .hero__ring { align-self: center; }
+  .hero__actions { flex-wrap: wrap; }
+  .hero__actions .btn--filled { flex: 1; justify-content: center; }
+}
+
+/* Phone: the focus card goes back to a simple column, button full width. */
+@media (max-width: 600px) {
+  .focus { display: flex; flex-direction: column; }
+  .focus__toggle { width: 100%; margin-top: var(--sp-2); grid-column: auto; grid-row: auto; }
+  .today__chart { padding: var(--sp-4); }
+}

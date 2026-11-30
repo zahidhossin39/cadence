@@ -1,6 +1,8 @@
 use chrono::Utc;
 use tauri::{AppHandle, Emitter, State};
+#[cfg(desktop)]
 use tauri_plugin_autostart::ManagerExt;
+#[cfg(desktop)]
 use tauri_plugin_dialog::DialogExt;
 
 use crate::engine::{
@@ -90,12 +92,17 @@ pub fn set_settings(
     // The autostart entry is OS state, not app state, so it has to be pushed
     // every time the setting is saved — otherwise the toggle is a control that
     // looks like it works and does nothing.
-    let launcher = app.autolaunch();
-    let _ = if settings.autostart {
-        launcher.enable()
-    } else {
-        launcher.disable()
-    };
+    #[cfg(desktop)]
+    {
+        let launcher = app.autolaunch();
+        let _ = if settings.autostart {
+            launcher.enable()
+        } else {
+            launcher.disable()
+        };
+    }
+    #[cfg(mobile)]
+    let _ = &app;
 
     let mut s = state.lock().unwrap();
     s.storage.save_settings(&settings);
@@ -380,10 +387,20 @@ pub fn set_vault_path(path: Option<String>, state: State<'_, SharedEngineState>)
     Ok(())
 }
 
-#[tauri::command]
+// async: a blocking dialog on the main thread would freeze the app, the same
+// trap that froze the break overlay. Android has no folder picker or vault.
+#[tauri::command(async)]
 pub fn pick_vault_folder(app: AppHandle) -> Result<Option<String>, String> {
-    let folder = app.dialog().file().blocking_pick_folder();
-    Ok(folder.map(|p| p.to_string()))
+    #[cfg(desktop)]
+    {
+        let folder = app.dialog().file().blocking_pick_folder();
+        Ok(folder.map(|p| p.to_string()))
+    }
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        Ok(None)
+    }
 }
 
 #[tauri::command]

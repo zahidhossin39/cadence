@@ -180,3 +180,7 @@
 @media (max-width: 920px) {
   .day { grid-template-columns: 1fr; gap: var(--sp-2); }
 }
+
+@media (max-width: 600px) {
+  .journey__stats { grid-template-columns: 1fr; gap: var(--sp-2); }
+}

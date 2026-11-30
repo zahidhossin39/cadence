@@ -290,3 +290,13 @@
   font-size: 14px;
   color: var(--md-on-surface-variant);
 }
+
+/* Phone: the break screen lives inside the app, so it is opaque and the
+   type and ring scale down to fit a narrow screen. */
+.ov--embedded { background: var(--md-surface-container-lowest); }
+
+@media (max-width: 600px) {
+  .ov__card { padding: var(--sp-6) var(--sp-5); gap: var(--sp-6); }
+  .ov__action { font-size: 22px; line-height: 30px; }
+  .ov__center .ring { transform: scale(0.85); }
+}

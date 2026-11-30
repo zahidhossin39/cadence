@@ -1,5 +1,7 @@
+#[cfg(desktop)]
 use tauri::{Manager, PhysicalPosition, PhysicalSize, Position, Size, WebviewUrl, WebviewWindowBuilder};
 
+#[cfg(desktop)]
 pub fn show_overlays(app: &tauri::AppHandle, stage: &str) {
     let monitors = match app.available_monitors() {
         Ok(m) => m,
@@ -56,6 +58,7 @@ pub fn show_overlays(app: &tauri::AppHandle, stage: &str) {
 /// Called every engine tick as a safety net, so it must be cheap when there is
 /// nothing to close. destroy() rather than close(): close() can be vetoed by a
 /// close-requested handler, and an overlay must always go.
+#[cfg(desktop)]
 pub fn hide_overlays(app: &tauri::AppHandle) {
     for (label, window) in app.webview_windows() {
         if label.starts_with("overlay-") {
@@ -63,3 +66,11 @@ pub fn hide_overlays(app: &tauri::AppHandle) {
         }
     }
 }
+
+// Android draws the break screen inside the app window (driven by the tick
+// snapshot), so there are no overlay windows to open or close.
+#[cfg(mobile)]
+pub fn show_overlays(_app: &tauri::AppHandle, _stage: &str) {}
+
+#[cfg(mobile)]
+pub fn hide_overlays(_app: &tauri::AppHandle) {}
