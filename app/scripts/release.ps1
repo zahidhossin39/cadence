@@ -13,10 +13,12 @@
 #   %USERPROFILE%\.android\debug.keystore   signs the APK
 #
 # -Build only builds into release-out\ (no commit, tag, or upload).
+# -UseBuilt publishes what -Build left in release-out\ without rebuilding.
 param(
   [Parameter(Mandatory)][string]$Version,
   [string]$Notes = "",
   [switch]$Build,
+  [switch]$UseBuilt,
   [switch]$SkipAndroid
 )
 $ErrorActionPreference = "Stop"
@@ -33,10 +35,11 @@ if (-not (Test-Path $key)) { throw "Missing update signing key: $key" }
 if (-not $SkipAndroid -and -not (Test-Path $keystore)) { throw "Missing APK signing keystore: $keystore" }
 
 if (-not $Build) {
-  if (git -C $root status --porcelain) { throw "Commit or stash your changes first." }
+  if (-not $UseBuilt -and (git -C $root status --porcelain)) { throw "Commit or stash your changes first." }
   if (git -C $root tag -l $tag) { throw "Tag $tag already exists." }
 }
 
+if (-not $UseBuilt) {
 # 1. Version, in the three places that carry it.
 function Set-Version([string]$file, [string]$pattern, [string]$replacement) {
   $text = [IO.File]::ReadAllText($file)
@@ -98,6 +101,12 @@ if (-not $SkipAndroid) { $manifest.android = [ordered]@{ url = "$base/$apkName" 
 Write-Host "== Built into $out"
 Get-ChildItem $out | ForEach-Object { "   {0}  ({1:N1} MB)" -f $_.Name, ($_.Length / 1MB) }
 if ($Build) { return }
+} else {
+  foreach ($n in "Cadence_${Version}_Windows_x64-setup.exe", "latest.json") {
+    if (-not (Test-Path (Join-Path $out $n))) { throw "$n not in ${out}: run with -Build first" }
+  }
+  $exeName = "Cadence_${Version}_Windows_x64-setup.exe"; $apkName = "Cadence_${Version}_Android.apk"
+}
 
 # 5. Commit, tag, push, publish.
 Write-Host "== Publishing $tag"
