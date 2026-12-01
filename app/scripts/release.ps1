@@ -9,7 +9,7 @@
 #     installer, which only accepts it if it's signed with the same key.
 #
 # Two keys must never be lost, or installed copies can't update any more:
-#   %USERPROFILE%\.tauri\cadence.key        signs Windows updates
+#   %USERPROFILE%\.tauri\cadence.key        signs Windows updates (+ .password)
 #   %USERPROFILE%\.android\debug.keystore   signs the APK
 #
 # -Build only builds into release-out\ (no commit, tag, or upload).
@@ -31,7 +31,7 @@ $tag = "v$Version"
 
 $key = Join-Path $env:USERPROFILE ".tauri\cadence.key"
 $keystore = Join-Path $env:USERPROFILE ".android\debug.keystore"
-if (-not (Test-Path $key)) { throw "Missing update signing key: $key" }
+if (-not (Test-Path $key) -or -not (Test-Path "$key.password")) { throw "Missing update signing key or its password file: $key" }
 if (-not $SkipAndroid -and -not (Test-Path $keystore)) { throw "Missing APK signing keystore: $keystore" }
 
 if (-not $Build) {
@@ -56,10 +56,12 @@ New-Item -ItemType Directory $out | Out-Null
 # 2. Windows installer + its updater signature.
 Write-Host "== Building Windows installer"
 $env:TAURI_SIGNING_PRIVATE_KEY = [IO.File]::ReadAllText($key)
-$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ""
+# An empty password makes Tauri stop and wait for one to be typed, so the
+# key has a real password, kept next to it.
+$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = [IO.File]::ReadAllText("$key.password").Trim()
 Push-Location $app
 try {
-  cmd /c "npx tauri build 2>&1" | Select-String "Finished|Error|error\[|warning: unused" | ForEach-Object { $_.Line }
+  cmd /c "npx tauri build 2>&1 < nul" | Select-String "Finished|Error|error\[|warning: unused" | ForEach-Object { $_.Line }
   if ($LASTEXITCODE -ne 0) { throw "Windows build failed" }
 } finally {
   Pop-Location
