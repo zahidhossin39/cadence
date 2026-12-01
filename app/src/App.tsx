@@ -13,6 +13,8 @@ import { Icon } from "./components/Icon";
 import { Overlay } from "./overlay/Overlay";
 import { IS_MOBILE } from "./platform";
 import { initReminders, syncReminders } from "./mobile/reminders";
+import { UpdateBanner } from "./components/UpdateBanner";
+import { startUpdateChecks } from "./update";
 import "./App.css";
 
 type Tab = "panel" | "tasks" | "log" | "settings";
@@ -111,6 +113,13 @@ export default function App() {
     };
   }, []);
 
+  // Background update checks, unless turned off in Settings.
+  const checkUpdates = settings?.check_updates;
+  useEffect(() => {
+    if (!checkUpdates || import.meta.env.DEV) return;
+    return startUpdateChecks();
+  }, [checkUpdates]);
+
   useEffect(() => {
     if (!toast) return;
     const id = window.setTimeout(() => setToast(null), 4200);
@@ -206,6 +215,8 @@ export default function App() {
           <Overlay embedded />
         </div>
       )}
+
+      {!breakRunning && <UpdateBanner />}
 
       <CommandPalette onNavigate={(tab) => setActiveTab(tab as Tab)} />
       {settings && !settings.onboarded && (

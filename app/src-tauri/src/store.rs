@@ -39,6 +39,8 @@ pub struct Settings {
     pub onboarded: bool,
     #[serde(default = "default_goal")]
     pub daily_break_goal: u32,
+    #[serde(default = "yes")]
+    pub check_updates: bool,
 }
 
 fn default_view() -> String {
@@ -84,6 +86,7 @@ impl Default for Settings {
             theme_accent: default_accent(),
             onboarded: false,
             daily_break_goal: default_goal(),
+            check_updates: true,
         }
     }
 }

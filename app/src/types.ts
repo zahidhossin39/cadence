@@ -78,6 +78,7 @@ export type Settings = {
   escalation_banner_secs: number;
   escalation_dim_secs: number;
   autostart: boolean;
+  check_updates: boolean;
   vault_path: string | null;
   wip_limit: number;
   task_decay_days: number;

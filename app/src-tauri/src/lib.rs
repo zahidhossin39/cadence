@@ -17,6 +17,7 @@ pub mod focus;
 pub mod overlay;
 pub mod store;
 pub mod tasks;
+pub mod update;
 pub mod vault;
 pub mod win;
 
@@ -59,7 +60,11 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--autostart"]),
         ))
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build());
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build());
+
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(update::android_plugin());
 
     builder
         .setup(|app| {
@@ -268,6 +273,9 @@ pub fn run() {
             commands::set_vault_path,
             commands::pick_vault_folder,
             commands::get_day_history,
+            update::check_update,
+            update::install_update,
+            update::cancel_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

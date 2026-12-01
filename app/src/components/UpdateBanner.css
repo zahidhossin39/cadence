@@ -1,0 +1,87 @@
+.update-card {
+  position: fixed;
+  z-index: 40;
+  right: var(--sp-6);
+  bottom: var(--sp-6);
+  width: min(380px, calc(100vw - 32px));
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--sp-2) var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--shape-lg);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  box-shadow: var(--elev-3);
+  animation: update-in var(--dur-long) var(--ease-spring);
+}
+
+.update-card__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--shape-full);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.update-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.update-card__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+.update-card__bar {
+  position: relative;
+  height: 6px;
+  margin-top: var(--sp-2);
+  overflow: hidden;
+  border-radius: var(--shape-full);
+  background: var(--md-surface-container-highest);
+}
+
+.update-card__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--md-primary);
+  transition: width var(--dur-short) linear;
+}
+
+.update-card__bar > span.is-indeterminate {
+  width: 35%;
+  animation: update-slide 1.2s var(--ease-standard) infinite;
+}
+
+@keyframes update-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes update-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-card { animation: none; }
+  .update-card__bar > span.is-indeterminate { animation: none; width: 100%; opacity: 0.5; }
+}
+
+/* Phones: sit above the bottom navigation bar. */
+@media (max-width: 720px) {
+  .update-card {
+    left: 16px;
+    right: 16px;
+    width: auto;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+}

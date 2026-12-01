@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { IS_MOBILE } from "../platform";
 import { invoke } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
+import { checkNow, installUpdate, useUpdate } from "../update";
 import { Toggle } from "../components/Toggle";
 import { Field } from "../components/Field";
 import { Icon } from "../components/Icon";
@@ -42,6 +44,44 @@ function Section({
       </header>
       <div className="settings-section__body">{children}</div>
     </section>
+  );
+}
+
+function UpdateRow() {
+  const u = useUpdate();
+  const [version, setVersion] = useState("");
+  useEffect(() => {
+    getVersion().then(setVersion, () => {});
+  }, []);
+  const msg =
+    u.status === "checking"
+      ? "Checking…"
+      : u.status === "none"
+      ? "You're on the newest version."
+      : u.status === "available"
+      ? `Version ${u.version} is out.`
+      : u.status === "downloading"
+      ? "Downloading…"
+      : u.status === "error"
+      ? "Couldn't check. Try again later."
+      : "";
+  return (
+    <div className="setting-row is-static">
+      <div className="setting-row__text">
+        <span className="title-s">Cadence {version && `v${version}`}</span>
+        <span className="body-s muted" aria-live="polite">{msg || "Tap to look for a newer version."}</span>
+      </div>
+      {u.status === "available" ? (
+        <button type="button" className="btn btn--filled state" onClick={installUpdate}>
+          Update
+        </button>
+      ) : (
+        <button type="button" className="btn btn--tonal state" disabled={u.status === "checking" || u.status === "downloading"}
+          onClick={() => checkNow()}>
+          Check now
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -235,12 +275,15 @@ export function SettingsView({ settings, onSettingsUpdated }: SettingsViewProps)
           <Icon name="shield" size={20} />
           <p className="body-m">
             {IS_MOBILE ? (
-              <>No account, no network. Your breaks, tasks and history stay on this phone.</>
+              <>
+                No account. Your breaks, tasks and history stay on this phone. The only thing Cadence fetches is the
+                version number of the newest release.
+              </>
             ) : (
               <>
                 Cadence only measures the <strong>rhythm</strong> of your typing, the gaps between keys, to notice when
-                you're getting tired. Which keys you press is never read or stored. No account, no network, nothing
-                leaves this machine.
+                you're getting tired. Which keys you press is never read or stored. No account, and nothing you do
+                leaves this machine. The only thing Cadence fetches is the version number of the newest release.
               </>
             )}
           </p>
@@ -250,6 +293,13 @@ export function SettingsView({ settings, onSettingsUpdated }: SettingsViewProps)
           helpText="Open Cadence automatically when you log in."
           onChange={(v) => setValue("autostart", v)} />
 </>)}
+      </Section>
+
+      <Section icon="sparkle" title="Updates" subtitle="New versions come from Cadence's GitHub releases.">
+        <Toggle id="check_updates" label="Check for updates" checked={local.check_updates}
+          helpText="Look for a new version on launch and every few hours. Nothing installs until you tap Update."
+          onChange={(v) => setValue("check_updates", v)} />
+        <UpdateRow />
       </Section>
     </div>
   );
