@@ -127,5 +127,10 @@ $Notes
 Already have Cadence? It finds this update by itself and offers it in the app (Settings > Updates > Check now).
 "@
 $assets = Get-ChildItem $out | ForEach-Object { $_.FullName }
-gh release create $tag @assets --repo $Repo --title "Cadence $tag" --notes $body --latest
+# Notes go through a file: PowerShell 5.1 splits a multi-line argument into
+# separate words, which gh then reads as file names.
+$notesFile = Join-Path $out "notes.md"
+[IO.File]::WriteAllText($notesFile, $body)
+gh release create $tag @assets --repo $Repo --title "Cadence $tag" --notes-file $notesFile --latest
+if ($LASTEXITCODE -ne 0) { throw "gh release create failed. The tag is already pushed: rerun just the gh release create line above." }
 Write-Host "== Released: https://github.com/$Repo/releases/tag/$tag"
