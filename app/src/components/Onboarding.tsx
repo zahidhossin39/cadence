@@ -38,8 +38,8 @@ const STEPS = [
     tone: "primary",
     title: "Private by design",
     text: IS_MOBILE
-      ? "No account, no network. Your breaks, tasks and history stay on this phone."
-      : "Only the timing between keystrokes is measured, never which keys. No account, no network, nothing leaves this PC.",
+      ? "No account. Your breaks, tasks and history stay on this phone. Cadence only goes online to check for new versions."
+      : "Only the timing between keystrokes is measured, never which keys. No account, and nothing you do leaves this PC. Cadence only goes online to check for new versions.",
   },
 ];
 
