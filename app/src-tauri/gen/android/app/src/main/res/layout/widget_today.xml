@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Today glance widget. Only views RemoteViews allows: LinearLayout,
+     FrameLayout, TextView, ImageView, ProgressBar. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:layout_width="56dp"
+            android:layout_height="56dp">
+
+            <ProgressBar
+                android:id="@+id/ring"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:indeterminate="false"
+                android:max="12"
+                android:progress="0"
+                android:progressDrawable="@drawable/widget_ring" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/ring_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0"
+                    android:textColor="@color/widget_text"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/ring_goal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="of 12"
+                    android:textColor="@color/widget_muted"
+                    android:textSize="9sp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/line_stats"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="Cadence"
+                android:textColor="@color/widget_text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/line_next"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="Open Cadence to start"
+                android:textColor="@color/widget_accent"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/line_focus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text=""
+                android:textColor="@color/widget_muted"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="No tasks for today. Tap to pick some."
+        android:textColor="@color/widget_muted"
+        android:textSize="12.5sp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/task1"
+        style="@style/WidgetTaskRow">
+        <ImageView android:id="@+id/task1_check" style="@style/WidgetCheck" android:contentDescription="Mark done" />
+        <TextView android:id="@+id/task1_text" style="@style/WidgetTaskText" />
+        <TextView android:id="@+id/task1_tag" style="@style/WidgetTag" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/task2"
+        style="@style/WidgetTaskRow">
+        <ImageView android:id="@+id/task2_check" style="@style/WidgetCheck" android:contentDescription="Mark done" />
+        <TextView android:id="@+id/task2_text" style="@style/WidgetTaskText" />
+        <TextView android:id="@+id/task2_tag" style="@style/WidgetTag" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/task3"
+        style="@style/WidgetTaskRow">
+        <ImageView android:id="@+id/task3_check" style="@style/WidgetCheck" android:contentDescription="Mark done" />
+        <TextView android:id="@+id/task3_text" style="@style/WidgetTaskText" />
+        <TextView android:id="@+id/task3_tag" style="@style/WidgetTag" />
+    </LinearLayout>
+</LinearLayout>

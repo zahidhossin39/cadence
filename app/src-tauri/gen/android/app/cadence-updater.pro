@@ -4,3 +4,6 @@
 -keep class com.cadence.desk.UrlArgs { *; }
 -keep class com.cadence.desk.DownloadArgs { *; }
 -keep class com.cadence.desk.NameArgs { *; }
+-keep class com.cadence.desk.WidgetPlugin { *; }
+-keep class com.cadence.desk.WidgetData { *; }
+-keep class com.cadence.desk.TodayWidget { *; }

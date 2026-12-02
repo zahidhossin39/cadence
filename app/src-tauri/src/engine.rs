@@ -144,6 +144,7 @@ fn notify(app: &AppHandle, title: &str, body: &str) {
 /// a task changed and needs saving.
 fn task_checks(app: &AppHandle, st: &mut EngineState) -> bool {
     let mut changed = false;
+    #[cfg(desktop)]
     let now = Utc::now();
 
     // Phones get task reminders scheduled with the OS (mobile/reminders.ts),
@@ -367,6 +368,15 @@ pub fn start_engine(
             };
 
             let _ = app.emit("tick", snapshot);
+
+            // Home-screen widget. The lock must be released first (see widget.rs).
+            #[cfg(target_os = "android")]
+            {
+                drop(state_guard);
+                if ticks % 3 == 0 {
+                    crate::widget::sync(&app, &state);
+                }
+            }
         }
     });
 }

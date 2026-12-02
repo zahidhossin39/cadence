@@ -116,8 +116,12 @@ export default function App() {
       takenRef.current = taken;
     });
 
+    // Tasks ticked off on the phone widget.
+    const unlistenTasks = listen("tasks-changed", () => setTaskVersion((v) => v + 1));
+
     return () => {
       unlisten.then((fn) => fn());
+      unlistenTasks.then((fn) => fn());
     };
   }, []);
 

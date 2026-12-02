@@ -1,4 +1,6 @@
-use chrono::{Local, Utc};
+use chrono::Utc;
+#[cfg(desktop)]
+use chrono::Local;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri_plugin_notification::NotificationExt;
@@ -19,6 +21,8 @@ pub mod store;
 pub mod tasks;
 pub mod update;
 pub mod vault;
+#[cfg(target_os = "android")]
+pub mod widget;
 pub mod win;
 
 /// Pausing has to reset the stage, not just push the clock out. Adding seconds
@@ -64,7 +68,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build());
 
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(update::android_plugin());
+    let builder = builder.plugin(update::android_plugin()).plugin(widget::plugin());
 
     builder
         .setup(|app| {
