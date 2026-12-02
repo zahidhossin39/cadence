@@ -1,0 +1,505 @@
+<title>Cadence Task Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: one long column of labs; each lab = short pitch beside a live phone mock. Single dark look on purpose: it matches the Cadence app (Sage theme). */
+:root {
+  color-scheme: dark;
+  --bg: #0e1513;
+  --panel: #1a211f;
+  --panel-hi: #242b29;
+  --panel-top: #2f3633;
+  --line: #3f4945;
+  --fg: #dee4e1;
+  --muted: #a3aea9;
+  --accent: #7dd6c0;
+  --on-accent: #00382e;
+  --accent-soft: #0f5246;
+  --on-accent-soft: #a6f2dd;
+  --warm: #ffb77c;
+  --warm-soft: #643a0d;
+  --violet: #b9a6ff;
+  --violet-soft: #2e2558;
+  --wall-a: #1d3b4a;
+  --wall-b: #3b2a4f;
+  --font: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.55; -webkit-tap-highlight-color: transparent; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 80px; display: flex; flex-direction: column; gap: 56px; }
+h1, h2, h3 { margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 { font-size: clamp(30px, 5vw, 44px); font-weight: 800; line-height: 1.1; }
+h2 { font-size: 26px; font-weight: 800; }
+h3 { font-size: 19px; font-weight: 700; }
+p { margin: 0; max-width: 62ch; }
+.muted { color: var(--muted); }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.intro { display: flex; flex-direction: column; gap: 14px; }
+.section { display: flex; flex-direction: column; gap: 22px; }
+.section-head { display: flex; flex-direction: column; gap: 8px; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Widgets ---------- */
+.widget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.wcard { background: var(--panel); border-radius: 24px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.wcard header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.size { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.home { border-radius: 20px; padding: 18px 14px; background: linear-gradient(160deg, var(--wall-a), var(--wall-b)); min-height: 250px; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.home-icons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; opacity: 0.55; }
+.home-icons span { aspect-ratio: 1; border-radius: 14px; background: rgba(255,255,255,0.18); }
+.w { background: rgba(14, 21, 19, 0.88); backdrop-filter: blur(8px); border-radius: 22px; padding: 14px; color: var(--fg); }
+.w-row { display: flex; gap: 12px; align-items: center; }
+.ring { position: relative; width: 74px; height: 74px; flex: none; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring .lbl { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; line-height: 1.05; }
+.ring .lbl b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.ring .lbl small { font-size: 10px; color: var(--muted); display: block; }
+.stat-line { display: flex; flex-direction: column; gap: 2px; font-size: 13px; min-width: 0; }
+.stat-line b { font-variant-numeric: tabular-nums; }
+.next { font-size: 12px; color: var(--accent); font-weight: 600; }
+.tasklist { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tasklist li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; min-width: 0; }
+.tasklist li span.t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.chk { width: 20px; height: 20px; border-radius: 7px; border: 2px solid var(--line); flex: none; display: grid; place-items: center; transition: background .2s, border-color .2s; }
+.chk svg { width: 12px; height: 12px; opacity: 0; }
+li.done .chk { background: var(--accent); border-color: var(--accent); }
+li.done .chk svg { opacity: 1; }
+li.done span.t { color: var(--muted); text-decoration: line-through; }
+.tag { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: var(--panel-top); color: var(--muted); flex: none; }
+.tag.study { background: var(--violet-soft); color: var(--violet); }
+.tag.home { background: var(--warm-soft); color: var(--warm); }
+.tag.work { background: var(--accent-soft); color: var(--on-accent-soft); }
+.w-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; color: var(--muted); gap: 8px; }
+.addbtn { display: inline-flex; align-items: center; gap: 6px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 12.5px; padding: 6px 12px; border-radius: 99px; }
+.w-small { width: 150px; align-self: flex-start; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.w-small .ring { width: 92px; height: 92px; }
+.w-small .ring .lbl b { font-size: 22px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tabs button { font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--panel-top); color: var(--muted); }
+.tabs button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.wcard ul.notes { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------- Ideas ---------- */
+.idea { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; background: var(--panel); border-radius: 28px; padding: 26px; }
+@media (max-width: 760px) { .idea { grid-template-columns: minmax(0, 1fr); padding: 20px; } .phone { justify-self: center; } }
+.idea-text { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.why { font-size: 13.5px; color: var(--muted); border-left: 2px solid var(--line); padding-left: 12px; }
+.effort { font-size: 12.5px; color: var(--muted); }
+.effort b { color: var(--fg); font-weight: 600; }
+.vote { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.vote button { padding: 8px 16px; border-radius: 99px; border: 1.5px solid var(--line); font-weight: 600; font-size: 13.5px; }
+.vote button[aria-pressed="true"][data-v="keep"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.vote button[aria-pressed="true"][data-v="maybe"] { background: var(--warm); border-color: var(--warm); color: #3d1f00; }
+.vote button[aria-pressed="true"][data-v="skip"] { background: var(--panel-top); border-color: var(--panel-top); color: var(--muted); }
+
+.phone { width: 300px; max-width: 100%; border-radius: 34px; padding: 10px; background: #050807; box-shadow: 0 18px 40px rgba(0,0,0,0.45); }
+.screen { border-radius: 26px; background: var(--bg); min-height: 520px; padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; position: relative; overflow: hidden; }
+.statusbar { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.btn { padding: 10px 16px; border-radius: 99px; font-weight: 700; font-size: 13.5px; text-align: center; }
+.btn.fill { background: var(--accent); color: var(--on-accent); }
+.btn.tonal { background: var(--accent-soft); color: var(--on-accent-soft); }
+.btn.ghost { color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 6px 12px; border-radius: 99px; background: var(--panel-hi); font-size: 12.5px; font-weight: 600; color: var(--muted); border: 1.5px solid transparent; }
+.chip[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); background: var(--accent-soft); }
+.field { background: var(--panel-hi); border-radius: 14px; padding: 12px 14px; font-size: 14px; border: 0; color: var(--fg); width: 100%; }
+.label { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.card { background: var(--panel-hi); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.toast { background: var(--accent-soft); color: var(--on-accent-soft); border-radius: 14px; padding: 10px 12px; font-size: 13px; }
+.breakbg { position: absolute; inset: 0; background: radial-gradient(circle at 50% 30%, #17423a, var(--bg) 70%); }
+.breakscreen { position: relative; display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center; padding-top: 18px; height: 100%; }
+.bigtime { font-size: 54px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1; }
+.notif { background: var(--panel-top); border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.notif .app { font-size: 11px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.notif .app i { width: 14px; height: 14px; border-radius: 4px; background: var(--accent); display: inline-block; }
+.notif .acts { display: flex; gap: 14px; font-size: 12.5px; font-weight: 700; color: var(--accent); }
+.pickrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--panel-hi); font-size: 13.5px; text-align: left; border: 1.5px solid transparent; width: 100%; }
+.pickrow[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.pickrow .n { margin-left: auto; font-size: 11px; color: var(--muted); }
+.step { font-size: 13px; color: var(--on-accent-soft); background: var(--accent-soft); border-radius: 12px; padding: 8px 10px; }
+
+/* ---------- Summary ---------- */
+.summary { background: var(--panel); border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+.summary pre { margin: 0; background: var(--bg); border-radius: 14px; padding: 14px; font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; overflow-x: auto; color: var(--fg); }
+.summary .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <span class="eyebrow">Cadence · prototypes for v0.1.1+</span>
+    <h1>Cadence Task Lab</h1>
+    <p class="muted">Two things to try. First, three home-screen widget designs for your phone. Second, five ideas for making tasks stick in your head, each one a small working screen you can tap through. Mark each one <b>Keep</b>, <b>Maybe</b> or <b>Skip</b>, then copy your picks at the bottom and paste them back to me.</p>
+  </header>
+
+  <!-- ================= WIDGETS ================= -->
+  <section class="section" aria-labelledby="w-h">
+    <div class="section-head">
+      <span class="eyebrow">Part 1</span>
+      <h2 id="w-h">Home-screen widget</h2>
+      <p class="muted">Tap the checkboxes and tag filters: they work like the real widget would. Sizes are in Android grid cells.</p>
+    </div>
+
+    <div class="widget-grid">
+      <!-- A -->
+      <article class="wcard" data-idea="widget-glance">
+        <header><h3>A · Today glance</h3><span class="size">4 × 2</span></header>
+        <div class="home">
+          <div class="w">
+            <div class="w-row">
+              <div class="ring" aria-hidden="true">
+                <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--panel-top)" stroke-width="3.5"/><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="58.4 97.4"/></svg>
+                <div class="lbl"><div><b>7</b><small>of 12</small></div></div>
+              </div>
+              <div class="stat-line">
+                <span><b>7</b> breaks · <b>4</b> day streak</span>
+                <span class="next">Eye rest in 12:40</span>
+                <span class="muted">Focus today 1h 25m</span>
+              </div>
+            </div>
+            <ul class="tasklist" data-list="a">
+              <li><button class="chk" aria-label="Done: Physics notes ch. 4"><svg viewBox="0 0 12 12"><path d="M2 6.5 5 9l5-6" fill="none" stroke="var(--on-accent)" stroke-width="2"/></svg></button><span class="t">Physics notes ch. 4</span><span class="tag study">study</span></li>
+              <li><button class="chk" aria-label="Done: Reply to Rafi"><svg viewBox="0 0 12 12"><path d="M2 6.5 5 9l5-6" fill="none" stroke="var(--on-accent)" stroke-width="2"/></svg></button><span class="t">Reply to Rafi</span><span class="tag work">work</span></li>
+            </ul>
+          </div>
+          <div class="home-icons" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        </div>
+        <ul class="notes"><li>Stats and your active tasks in one place.</li><li>Tap a box to finish a task without opening the app.</li><li>Fits only 2–3 tasks.</li></ul>
+        <div class="vote" role="group" aria-label="Vote on widget A"></div>
+      </article>
+
+      <!-- B -->
+      <article class="wcard" data-idea="widget-stack">
+        <header><h3>B · Task stack</h3><span class="size">4 × 3</span></header>
+        <div class="home">
+          <div class="w">
+            <div class="tabs" role="group" aria-label="Filter by tag">
+              <button aria-pressed="true" data-tag="all">All</button>
+              <button aria-pressed="false" data-tag="study">study</button>
+              <button aria-pressed="false" data-tag="work">work</button>
+              <button aria-pressed="false" data-tag="home">home</button>
+            </div>
+            <ul class="tasklist" data-list="b">
+              <li data-tag="study"><button class="chk" aria-label="Done: Physics notes ch. 4"><svg viewBox="0 0 12 12"><path d="M2 6.5 5 9l5-6" fill="none" stroke="var(--on-accent)" stroke-width="2"/></svg></button><span class="t">Physics notes ch. 4</span><span class="tag study">study</span></li>
+              <li data-tag="work"><button class="chk" aria-label="Done: Reply to Rafi"><svg viewBox="0 0 12 12"><path d="M2 6.5 5 9l5-6" fill="none" stroke="var(--on-accent)" stroke-width="2"/></svg></button><span class="t">Reply to Rafi</span><span class="tag work">work</span></li>
+              <li data-tag="home"><button class="chk" aria-label="Done: Pay internet bill"><svg viewBox="0 0 12 12"><path d="M2 6.5 5 9l5-6" fill="none" stroke="var(--on-accent)" stroke-width="2"/></svg></button><span class="t">Pay internet bill</span><span class="tag home">home</span></li>
+              <li data-tag="study"><button class="chk" aria-label="Done: Practice set 12"><svg viewBox="0 0 12 12"><path d="M2 6.5 5 9l5-6" fill="none" stroke="var(--on-accent)" stroke-width="2"/></svg></button><span class="t">Practice set 12</span><span class="tag study">study</span></li>
+            </ul>
+            <div class="w-foot"><span>7 breaks · 4 day streak</span><button class="addbtn" type="button">+ Add</button></div>
+          </div>
+        </div>
+        <ul class="notes"><li>Built around tasks: filter by tag, add one from the home screen.</li><li>Stats shrink to one line.</li><li>Takes more room on the home screen.</li></ul>
+        <div class="vote" role="group" aria-label="Vote on widget B"></div>
+      </article>
+
+      <!-- C -->
+      <article class="wcard" data-idea="widget-ring">
+        <header><h3>C · Goal ring</h3><span class="size">2 × 2</span></header>
+        <div class="home">
+          <div class="w w-small">
+            <div class="ring" aria-hidden="true">
+              <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--panel-top)" stroke-width="3.5"/><circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="58.4 97.4"/></svg>
+              <div class="lbl"><div><b>7/12</b><small>breaks</small></div></div>
+            </div>
+            <span class="next">Eye rest 12:40</span>
+            <span class="muted" style="font-size:12px">3 tasks · 4 day streak</span>
+          </div>
+          <div class="home-icons" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        </div>
+        <ul class="notes"><li>Small and calm. One look tells you how the day is going.</li><li>Tasks show only as a count; tap to open the app.</li></ul>
+        <div class="vote" role="group" aria-label="Vote on widget C"></div>
+      </article>
+    </div>
+    <p class="muted" style="font-size:13.5px">Android detail that shapes this: a widget refreshes by itself only every 30 minutes, but Cadence can push an update the moment something changes (a task done, a break taken), and the countdown can tick live. So all three stay current.</p>
+  </section>
+
+  <!-- ================= IDEAS ================= -->
+  <section class="section" aria-labelledby="i-h">
+    <div class="section-head">
+      <span class="eyebrow">Part 2</span>
+      <h2 id="i-h">Ideas that help you remember tasks</h2>
+      <p class="muted">Most forgotten tasks fail at one of three points: you never wrote it down, you wrote it down but never saw it again, or you saw it but it felt too big to start. Each idea below fixes one of those.</p>
+    </div>
+
+    <!-- 1 Break nudge -->
+    <article class="idea" data-idea="break-nudge">
+      <div class="idea-text">
+        <span class="eyebrow">Idea 1 · seeing it again</span>
+        <h3>Break-time nudge</h3>
+        <p>Cadence already interrupts you a few times an hour. Each eye rest shows one of your tasks and asks a single question: <i>when will you do this?</i> One tap answers it. Breaks become a checkpoint for your list instead of only for your eyes.</p>
+        <p class="why">Only Cadence can do this. Other to-do apps have to nag you with extra notifications, but Cadence already has your attention for 30 seconds.</p>
+        <p class="effort"><b>Build effort:</b> small. Uses the break screen that already exists.</p>
+        <div class="vote" role="group" aria-label="Vote on idea 1"></div>
+      </div>
+      <div class="phone"><div class="screen">
+        <div class="breakbg" aria-hidden="true"></div>
+        <div class="breakscreen" id="nudge">
+          <span class="statusbar" style="width:100%"><span>14:20</span><span>Cadence</span></span>
+          <span class="eyebrow">Eye rest</span>
+          <div class="bigtime" id="nudge-time">0:24</div>
+          <p class="muted" style="font-size:13px">Look at something far away.</p>
+          <div class="card" style="width:100%;text-align:left" id="nudge-card">
+            <span class="label">While you rest</span>
+            <span style="font-weight:700">When will you do “Pay internet bill”?</span>
+            <div class="chips">
+              <button class="chip" data-when="right after this break">Right after</button>
+              <button class="chip" data-when="this evening">Tonight</button>
+              <button class="chip" data-when="tomorrow morning">Tomorrow</button>
+            </div>
+          </div>
+          <div class="toast" id="nudge-toast" hidden></div>
+        </div>
+      </div></div>
+    </article>
+
+    <!-- 2 When + tag at capture -->
+    <article class="idea" data-idea="when-cue">
+      <div class="idea-text">
+        <span class="eyebrow">Idea 2 · writing it down well</span>
+        <h3>“When” and tag on every task</h3>
+        <p>Adding a task asks two quick, optional things: a tag (study, work, home) and a moment (after lunch, 6 pm, next break, when I get home). Cadence reminds you at that moment, and the widget can filter by tag.</p>
+        <p class="why">Tying a task to a moment ("after lunch I'll call the bank") is one of the best-tested tricks for actually following through. A task with no time attached is easy to keep putting off.</p>
+        <p class="effort"><b>Build effort:</b> medium. New task fields plus scheduled reminders, which already work for breaks.</p>
+        <div class="vote" role="group" aria-label="Vote on idea 2"></div>
+      </div>
+      <div class="phone"><div class="screen">
+        <span class="statusbar"><span>14:20</span><span>New task</span></span>
+        <label class="label" for="cue-title">Task</label>
+        <input class="field" id="cue-title" value="Call the bank about the card">
+        <span class="label">Tag</span>
+        <div class="chips" id="cue-tags">
+          <button class="chip" aria-pressed="false" data-v="study">study</button>
+          <button class="chip" aria-pressed="false" data-v="work">work</button>
+          <button class="chip" aria-pressed="true" data-v="home">home</button>
+          <button class="chip" aria-pressed="false" data-v="+ new">+ new</button>
+        </div>
+        <span class="label">When</span>
+        <div class="chips" id="cue-when">
+          <button class="chip" aria-pressed="false" data-v="at your next break">Next break</button>
+          <button class="chip" aria-pressed="true" data-v="after lunch (1:30 pm)">After lunch</button>
+          <button class="chip" aria-pressed="false" data-v="at 6:00 pm">6 pm</button>
+          <button class="chip" aria-pressed="false" data-v="tomorrow at 9:00 am">Tomorrow</button>
+          <button class="chip" aria-pressed="false" data-v="whenever (no reminder)">Someday</button>
+        </div>
+        <div class="toast" id="cue-preview"></div>
+        <button class="btn fill" style="margin-top:auto" id="cue-add">Add task</button>
+      </div></div>
+    </article>
+
+    <!-- 3 Morning pick -->
+    <article class="idea" data-idea="pick-three">
+      <div class="idea-text">
+        <span class="eyebrow">Idea 3 · seeing it again</span>
+        <h3>Pick today's 3</h3>
+        <p>The first time you open Cadence each day (or tap the widget in the morning), it shows your waiting tasks and asks you to choose up to three for today. Those three go on the widget. Anything left over at night gets a calm “carry to tomorrow?”</p>
+        <p class="why">Fits how Cadence already works (3 active tasks at most), and turns that limit into a morning habit instead of a rule you bump into.</p>
+        <p class="effort"><b>Build effort:</b> small to medium.</p>
+        <div class="vote" role="group" aria-label="Vote on idea 3"></div>
+      </div>
+      <div class="phone"><div class="screen">
+        <span class="statusbar"><span>08:05</span><span>Good morning</span></span>
+        <h3 style="font-size:20px">What matters today?</h3>
+        <p class="muted" style="font-size:13px">Pick up to 3. They'll sit on your home screen.</p>
+        <div id="pick" style="display:flex;flex-direction:column;gap:8px">
+          <button class="pickrow" aria-pressed="false">Physics notes ch. 4<span class="n">3 days</span></button>
+          <button class="pickrow" aria-pressed="false">Call the bank<span class="n">1 day</span></button>
+          <button class="pickrow" aria-pressed="false">Practice set 12<span class="n">new</span></button>
+          <button class="pickrow" aria-pressed="false">Pay internet bill<span class="n">5 days</span></button>
+          <button class="pickrow" aria-pressed="false">Clean desk<span class="n">9 days</span></button>
+        </div>
+        <button class="btn fill" style="margin-top:auto" id="pick-go">Start the day · 0/3</button>
+      </div></div>
+    </article>
+
+    <!-- 4 Resurface -->
+    <article class="idea" data-idea="resurface">
+      <div class="idea-text">
+        <span class="eyebrow">Idea 4 · seeing it again</span>
+        <h3>Fading-task check-in</h3>
+        <p>Cadence already lets untouched tasks fade away after 14 days. Before one disappears, it sends one notification: <i>still want to do this?</i> With three answers: Today, Next week, Let it go.</p>
+        <p class="why">Right now a task can quietly vanish. This turns that into a decision you make once, so nothing important slips away silently and nothing dead clutters the list.</p>
+        <p class="effort"><b>Build effort:</b> small. The decay timer already exists.</p>
+        <div class="vote" role="group" aria-label="Vote on idea 4"></div>
+      </div>
+      <div class="phone"><div class="screen" style="background:linear-gradient(160deg,var(--wall-a),var(--wall-b))">
+        <span class="statusbar"><span>19:02</span><span>Lock screen</span></span>
+        <div class="bigtime" style="text-align:center;margin-top:20px">19:02</div>
+        <div class="notif" id="fade">
+          <span class="app"><i></i>Cadence · now</span>
+          <b style="font-size:14px">“Clean desk” is about to fade</b>
+          <span style="font-size:13px" class="muted">You added it 12 days ago and haven't touched it. Still want to do it?</span>
+          <div class="acts"><button data-a="Moved to today's list.">Today</button><button data-a="Snoozed to next Monday.">Next week</button><button data-a="Archived. You can still find it in Journey.">Let it go</button></div>
+        </div>
+        <div class="toast" id="fade-toast" hidden></div>
+      </div></div>
+    </article>
+
+    <!-- 5 First step -->
+    <article class="idea" data-idea="first-step">
+      <div class="idea-text">
+        <span class="eyebrow">Idea 5 · making it easy to start</span>
+        <h3>Tiny first step</h3>
+        <p>For a big task, Cadence asks “what's the first 2-minute step?” and shows <i>that</i> on the widget and break screen instead of the whole task. Finish the step and it asks for the next one.</p>
+        <p class="why">“Study for physics” is easy to avoid; “open chapter 4 and read the summary” is not. Remembering a task doesn't help if it feels too heavy to begin.</p>
+        <p class="effort"><b>Build effort:</b> small. One extra field per task.</p>
+        <div class="vote" role="group" aria-label="Vote on idea 5"></div>
+      </div>
+      <div class="phone"><div class="screen">
+        <span class="statusbar"><span>16:40</span><span>Tasks</span></span>
+        <div class="card">
+          <span class="label">Big task</span>
+          <span style="font-weight:700">Study for the physics test</span>
+          <span class="label" style="margin-top:4px">First 2-minute step</span>
+          <div class="step" id="step-now">Open chapter 4 and read the summary box</div>
+          <button class="btn tonal" id="step-done">Done, what's next?</button>
+          <div id="step-next" hidden style="display:flex;flex-direction:column;gap:8px">
+            <label class="label" for="step-input">Next small step</label>
+            <input class="field" id="step-input" value="Write 5 formulas on a card">
+            <button class="btn fill" id="step-save">Set as next step</button>
+          </div>
+        </div>
+        <p class="muted" style="font-size:12.5px">Steps done today: <b id="step-count">0</b></p>
+      </div></div>
+    </article>
+  </section>
+
+  <!-- ================= SUMMARY ================= -->
+  <section class="summary" aria-labelledby="s-h">
+    <h2 id="s-h" style="font-size:22px">Your picks</h2>
+    <p class="muted">Paste this back into the chat and I'll build what you kept for v0.1.1.</p>
+    <pre id="picks">Nothing marked yet.</pre>
+    <div class="row"><button class="btn fill" id="copy">Copy my picks</button><span class="muted" id="copied" aria-live="polite"></span></div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var NAMES = {
+    "widget-glance": "Widget A · Today glance", "widget-stack": "Widget B · Task stack", "widget-ring": "Widget C · Goal ring",
+    "break-nudge": "Idea 1 · Break-time nudge", "when-cue": "Idea 2 · When + tag", "pick-three": "Idea 3 · Pick today's 3",
+    "resurface": "Idea 4 · Fading-task check-in", "first-step": "Idea 5 · Tiny first step"
+  };
+  var votes = {};
+  try { votes = JSON.parse(localStorage.getItem("cadence-lab-votes") || "{}"); } catch (e) {}
+
+  function renderPicks() {
+    var lines = [];
+    Object.keys(NAMES).forEach(function (k) { if (votes[k]) lines.push(votes[k].toUpperCase().padEnd(5) + "  " + NAMES[k]); });
+    document.getElementById("picks").textContent = lines.length ? lines.join("\n") : "Nothing marked yet.";
+    try { localStorage.setItem("cadence-lab-votes", JSON.stringify(votes)); } catch (e) {}
+  }
+
+  document.querySelectorAll("[data-idea]").forEach(function (box) {
+    var id = box.getAttribute("data-idea");
+    var group = box.querySelector(".vote");
+    [["keep", "Keep"], ["maybe", "Maybe"], ["skip", "Skip"]].forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button"; b.dataset.v = p[0]; b.textContent = p[1];
+      b.setAttribute("aria-pressed", votes[id] === p[0] ? "true" : "false");
+      b.addEventListener("click", function () {
+        votes[id] = votes[id] === p[0] ? undefined : p[0];
+        group.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", votes[id] === x.dataset.v ? "true" : "false"); });
+        renderPicks();
+      });
+      group.appendChild(b);
+    });
+  });
+  renderPicks();
+
+  document.getElementById("copy").addEventListener("click", function () {
+    var text = "Cadence Task Lab picks:\n" + document.getElementById("picks").textContent;
+    var done = function () { document.getElementById("copied").textContent = "Copied."; };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () { selectPicks(); });
+    else selectPicks();
+  });
+  function selectPicks() {
+    var r = document.createRange(); r.selectNodeContents(document.getElementById("picks"));
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    document.getElementById("copied").textContent = "Selected. Copy it with your keyboard or long-press.";
+  }
+
+  // Widget checkboxes
+  document.querySelectorAll(".tasklist .chk").forEach(function (c) {
+    c.addEventListener("click", function () { c.closest("li").classList.toggle("done"); });
+  });
+  // Widget B tag filter
+  document.querySelectorAll(".tabs button").forEach(function (t) {
+    t.addEventListener("click", function () {
+      var tag = t.dataset.tag;
+      t.parentElement.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x === t ? "true" : "false"); });
+      document.querySelectorAll('[data-list="b"] li').forEach(function (li) { li.hidden = !(tag === "all" || li.dataset.tag === tag); });
+    });
+  });
+
+  // Idea 1: countdown + answer
+  var secs = 24, timeEl = document.getElementById("nudge-time");
+  setInterval(function () { secs = secs <= 0 ? 30 : secs - 1; timeEl.textContent = "0:" + String(secs).padStart(2, "0"); }, 1000);
+  document.querySelectorAll("#nudge-card .chip").forEach(function (c) {
+    c.addEventListener("click", function () {
+      var t = document.getElementById("nudge-toast");
+      t.hidden = false; t.textContent = "Got it. I'll remind you " + c.dataset.when + ".";
+      document.querySelectorAll("#nudge-card .chip").forEach(function (x) { x.setAttribute("aria-pressed", x === c ? "true" : "false"); });
+    });
+  });
+
+  // Idea 2: single-select chips + preview
+  function single(groupId) {
+    var g = document.getElementById(groupId);
+    g.querySelectorAll(".chip").forEach(function (c) {
+      c.addEventListener("click", function () {
+        g.querySelectorAll(".chip").forEach(function (x) { x.setAttribute("aria-pressed", x === c ? "true" : "false"); });
+        cuePreview();
+      });
+    });
+  }
+  function picked(groupId) { var p = document.querySelector("#" + groupId + ' [aria-pressed="true"]'); return p ? p.dataset.v : null; }
+  function cuePreview() {
+    var title = document.getElementById("cue-title").value.trim() || "this task";
+    var when = picked("cue-when"), tag = picked("cue-tags");
+    document.getElementById("cue-preview").textContent = "Reminder " + when + ": “" + title + "”" + (tag ? "  ·  #" + tag : "");
+  }
+  single("cue-tags"); single("cue-when");
+  document.getElementById("cue-title").addEventListener("input", cuePreview);
+  document.getElementById("cue-add").addEventListener("click", function () {
+    this.textContent = "Added ✓"; var b = this; setTimeout(function () { b.textContent = "Add task"; }, 1400);
+  });
+  cuePreview();
+
+  // Idea 3: pick up to 3
+  var rows = document.querySelectorAll("#pick .pickrow"), go = document.getElementById("pick-go");
+  function countPicked() { return document.querySelectorAll('#pick .pickrow[aria-pressed="true"]').length; }
+  rows.forEach(function (r) {
+    r.addEventListener("click", function () {
+      var on = r.getAttribute("aria-pressed") === "true";
+      if (!on && countPicked() >= 3) { go.textContent = "Only 3. Drop one first."; return; }
+      r.setAttribute("aria-pressed", on ? "false" : "true");
+      go.textContent = "Start the day · " + countPicked() + "/3";
+    });
+  });
+  go.addEventListener("click", function () { if (countPicked()) go.textContent = "Set. They're on your widget."; });
+
+  // Idea 4: notification actions
+  document.querySelectorAll("#fade .acts button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.getElementById("fade").hidden = true;
+      var t = document.getElementById("fade-toast"); t.hidden = false; t.textContent = b.dataset.a;
+      setTimeout(function () { t.hidden = true; document.getElementById("fade").hidden = false; }, 2600);
+    });
+  });
+
+  // Idea 5: steps
+  var count = 0;
+  document.getElementById("step-done").addEventListener("click", function () {
+    count++; document.getElementById("step-count").textContent = count;
+    document.getElementById("step-next").hidden = false; this.hidden = true;
+  });
+  document.getElementById("step-save").addEventListener("click", function () {
+    var v = document.getElementById("step-input").value.trim();
+    if (v) document.getElementById("step-now").textContent = v;
+    document.getElementById("step-next").hidden = true; document.getElementById("step-done").hidden = false;
+    document.getElementById("step-input").value = "";
+  });
+})();
+</script>
