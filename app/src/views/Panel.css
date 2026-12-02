@@ -242,6 +242,8 @@
 
 .focus__hint {
   margin-top: -4px;
+  /* Even lines, never one stranded word on the last line. */
+  text-wrap: balance;
 }
 
 .focus__toggle {

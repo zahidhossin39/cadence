@@ -48,8 +48,12 @@ export default function App() {
   // Bumped when tasks change outside the Tasks view, so it reloads.
   const [taskVersion, setTaskVersion] = useState(0);
 
+  const mainRef = useRef<HTMLElement>(null);
   const setActiveTab = (tab: Tab) => {
     setActiveTabState(tab);
+    // One scroll box holds every view, so a new tab would open at the old
+    // tab's scroll depth. Each tab starts at the top.
+    mainRef.current?.scrollTo({ top: 0 });
     invoke("set_last_view", { view: tab }).catch(() => {});
   };
 
@@ -195,7 +199,7 @@ export default function App() {
         </button>}
       </nav>
 
-      <main className="view-container">
+      <main className="view-container" ref={mainRef}>
         <div key={activeTab} className="view-transition">
           {activeTab === "panel" && (
             <PanelView

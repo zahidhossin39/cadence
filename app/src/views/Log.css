@@ -181,6 +181,12 @@
   .day { grid-template-columns: 1fr; gap: var(--sp-2); }
 }
 
+/* Phone: the three totals stay in one compact row instead of three
+   screen-tall cards. */
 @media (max-width: 600px) {
-  .journey__stats { grid-template-columns: 1fr; gap: var(--sp-2); }
+  .journey__stats { gap: var(--sp-2); }
+  .big-stat { padding: var(--sp-3); align-items: center; text-align: center; }
+  .big-stat__icon { width: 32px; height: 32px; margin-bottom: var(--sp-2); }
+  .big-stat .headline-l { font-size: 26px; line-height: 32px; }
+  .big-stat .body-m { font-size: 12px; line-height: 16px; }
 }

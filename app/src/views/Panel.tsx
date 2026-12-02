@@ -72,6 +72,15 @@ function phaseCopy(phase: string): { chip: string | null; text: string } {
   }
 }
 
+/* 48m, 1h 5m, 3h. Minutes alone read faster than "0.8h". */
+function shortDur(secs: number): string {
+  const total = Math.round(secs / 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
 /* Consecutive days (ending today, or yesterday if today has no break yet)
    with at least one break taken. The streak is the "piggy bank": value you
    build up and don't want to lose. */
@@ -286,7 +295,7 @@ export function PanelView({ snapshot, settings, samples, nowMinute }: PanelViewP
               <p className="body-s muted focus__hint">
                 {focusSession
                   ? "The longer you go, the bigger the break you earn."
-                  : "Open-ended. Stop whenever. Your break scales with it."}
+                  : "No timer to set. Your break grows with your focus."}
               </p>
             </>
           )}
@@ -322,12 +331,14 @@ export function PanelView({ snapshot, settings, samples, nowMinute }: PanelViewP
 
         <article className="card stat rise">
           <Ring value={focusSecs / 14400} size={72} stroke={8} color="var(--md-focus)" label="Focus today">
-            <span className="title-m num">{(focusSecs / 3600).toFixed(1)}h</span>
+            <span className="title-m num">
+              {focusSecs < 3600 ? shortDur(focusSecs) : `${(focusSecs / 3600).toFixed(1)}h`}
+            </span>
           </Ring>
           <div className="stat__body">
             <span className="label-l">Focus today</span>
             <span className="body-m muted">
-              {focusSecs >= 14400 ? "Big day. Ease off soon." : `${Math.round((14400 - focusSecs) / 60)} min to 4h`}
+              {focusSecs >= 14400 ? "Big day. Ease off soon." : `${shortDur(14400 - focusSecs)} left of a 4h day`}
             </span>
             <span className="body-s muted">Longest sit {clock(day?.longest_sit_secs ?? 0)}</span>
           </div>

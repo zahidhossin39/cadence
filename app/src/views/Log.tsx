@@ -79,7 +79,7 @@ export function LogView() {
         <article className="card big-stat rise">
           <span className="big-stat__icon" data-tone="tertiary"><Icon name="move" size={20} /></span>
           <span className="headline-l num">{moveTaken}</span>
-          <span className="body-m muted">movement breaks</span>
+          <span className="body-m muted">move breaks</span>
         </article>
         <article className="card big-stat rise">
           <span className="big-stat__icon" data-tone="focus"><Icon name="focus" size={20} /></span>
@@ -137,12 +137,12 @@ export function LogView() {
                   <span className="pill" data-tone="primary">
                     <Icon name="eye" size={14} />
                     <span className="num">{d.eye_breaks_taken}</span>
-                    {d.eye_breaks_skipped > 0 && <span className="pill__skip num">/{d.eye_breaks_skipped} skipped</span>}
+                    {d.eye_breaks_skipped > 0 && <span className="pill__skip num">· {d.eye_breaks_skipped} skipped</span>}
                   </span>
                   <span className="pill" data-tone="tertiary">
                     <Icon name="move" size={14} />
                     <span className="num">{d.move_breaks_taken}</span>
-                    {d.move_breaks_skipped > 0 && <span className="pill__skip num">/{d.move_breaks_skipped} skipped</span>}
+                    {d.move_breaks_skipped > 0 && <span className="pill__skip num">· {d.move_breaks_skipped} skipped</span>}
                   </span>
                   <span className="pill" data-tone="focus">
                     <Icon name="focus" size={14} />

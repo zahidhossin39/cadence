@@ -374,7 +374,7 @@ export function TasksView({ settings }: TasksViewProps) {
         {active.length > 0 ? (
           <ul className="task-list">
             {active.map((t) =>
-              row(t, [{ icon: "park", label: "Move to later", onClick: () => run("toggle_task_active", { id: t.id }) }, del(t.id)])
+              row(t, [{ icon: "later", label: "Move to later", onClick: () => run("toggle_task_active", { id: t.id }) }, del(t.id)])
             )}
           </ul>
         ) : (
@@ -398,7 +398,7 @@ export function TasksView({ settings }: TasksViewProps) {
         {parked.length > 0 ? (
           <ul className="task-list">
             {parked.map((t) =>
-              row(t, [{ icon: "arrow", label: "Start now", onClick: () => run("toggle_task_active", { id: t.id }) }, del(t.id)])
+              row(t, [{ icon: "now", label: "Start now", onClick: () => run("toggle_task_active", { id: t.id }) }, del(t.id)])
             )}
           </ul>
         ) : (
