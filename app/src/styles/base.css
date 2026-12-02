@@ -14,6 +14,12 @@ body,
   margin: 0;
 }
 
+/* Android WebView paints a square blue box on every tapped element. Buttons
+   already show their own pressed state (.state), so the box is just noise. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   background: var(--md-surface);
   color: var(--md-on-surface);
