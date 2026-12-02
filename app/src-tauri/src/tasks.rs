@@ -134,6 +134,11 @@ pub fn is_fading(task: &Task, decay_days: u32) -> bool {
     if !task.is_open() || decay_days == 0 {
         return false;
     }
+    // Same rule as decay: a task with a reminder still ahead is scheduled,
+    // not abandoned, so it never fades and isn't asked about.
+    if task.remind_at.is_some() && !task.reminded {
+        return false;
+    }
     let warn_days = if decay_days > 3 { 2.0 } else { 1.0 };
     let threshold = 1.0 - warn_days / decay_days as f32;
     let r = decay_ratio(task, decay_days);
@@ -299,6 +304,9 @@ mod tests {
         let mut done = aged(13);
         done.done = true;
         assert!(!is_fading(&done, 14));
+        let mut scheduled = aged(13);
+        scheduled.remind_at = Some((Utc::now() + Duration::days(1)).to_rfc3339());
+        assert!(!is_fading(&scheduled, 14));
     }
 
     #[test]

@@ -1,4 +1,4 @@
-# Builds the Cadence Android APK and copies it to the repo root as Cadence.apk.
+# Builds the Breather Android APK and copies it to the repo root as Breather.apk.
 #
 #   powershell -ExecutionPolicy Bypass -File app\scripts\build-android.ps1
 #
@@ -62,7 +62,7 @@ try {
   }
 
   $apk = Get-ChildItem (Join-Path $android "app\build\outputs\apk\universal\release") -Filter *.apk | Select-Object -First 1
-  $out = Join-Path (Split-Path $app) "Cadence.apk"
+  $out = Join-Path (Split-Path $app) "Breather.apk"
   Copy-Item $apk.FullName $out -Force
   Write-Host "== Done: $out ($([math]::Round((Get-Item $out).Length / 1MB, 1)) MB)"
 } finally {

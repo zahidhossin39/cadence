@@ -33,10 +33,10 @@ class NameArgs {
 }
 
 /**
- * Android half of Cadence's in-app updater (Rust side: src/update.rs).
+ * Android half of Breather's in-app updater (Rust side: src/update.rs).
  * Downloads the new APK into the app's cache and opens the system installer.
  * Android only installs it over the current app if both are signed with the
- * same key, so a swapped download can't replace Cadence.
+ * same key, so a swapped download can't replace Breather.
  */
 @TauriPlugin
 class UpdaterPlugin(private val activity: Activity) : Plugin(activity) {
@@ -53,7 +53,7 @@ class UpdaterPlugin(private val activity: Activity) : Plugin(activity) {
     val conn = URL(url).openConnection() as HttpURLConnection
     conn.connectTimeout = 15000
     conn.readTimeout = 30000
-    conn.setRequestProperty("User-Agent", "Cadence-Updater")
+    conn.setRequestProperty("User-Agent", "Breather-Updater")
     conn.instanceFollowRedirects = true
     if (conn.responseCode !in 200..299) {
       throw RuntimeException("HTTP ${conn.responseCode} for $url")

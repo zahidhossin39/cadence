@@ -76,20 +76,17 @@
   width: 44px;
   height: 44px;
   border-radius: var(--shape-lg);
-  background: linear-gradient(140deg, var(--md-primary), var(--md-tertiary));
+  background: var(--md-surface-container);
 }
 
-.rail__logo-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--md-surface-container-lowest);
+/* The leaf breathes: a slow in-and-out, like the break it reminds you of. */
+.rail__leaf {
   animation: logo-breathe var(--dur-breath) ease-in-out infinite;
 }
 
 @keyframes logo-breathe {
-  0%, 100% { transform: scale(0.8); }
-  45% { transform: scale(1.15); }
+  0%, 100% { transform: scale(0.9); }
+  45% { transform: scale(1.06); }
 }
 
 .rail__items {

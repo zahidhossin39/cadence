@@ -1,4 +1,11 @@
-# Cadence — project notes
+# Breather (formerly Cadence) — project notes
+
+## Name
+- Shown name is "Breather" (renamed from Cadence in 0.1.1). The identifier
+  `com.cadence.desk`, Kotlin package, repo name and data folder stay "cadence":
+  changing the identifier would stop installed copies from updating.
+- Windows: the installer is keyed on the product name, so `src-tauri/windows/hooks.nsh`
+  silently uninstalls an old "Cadence" copy before installing (data is kept).
 
 ## Git
 - Commit messages: no `Co-Authored-By: Claude` line (decided 2026-11-30).

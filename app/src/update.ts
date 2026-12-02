@@ -15,7 +15,7 @@ export type UpdateStatus =
   | "none" // checked: already the newest
   | "available"
   | "downloading"
-  | "needs-permission" // Android: allow installs from Cadence, then tap again
+  | "needs-permission" // Android: allow installs from Breather, then tap again
   | "installing" // Android: system installer is open
   | "error";
 
@@ -103,7 +103,7 @@ export function dismissUpdate() {
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 
-/** Check shortly after launch, then every six hours (Cadence runs all day). */
+/** Check shortly after launch, then every six hours (Breather runs all day). */
 export function startUpdateChecks(): () => void {
   const first = window.setTimeout(checkSilently, 8000);
   const every = window.setInterval(checkSilently, SIX_HOURS);

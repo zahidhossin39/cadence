@@ -16,8 +16,8 @@ const STEPS = [
     tone: "primary",
     title: "Breaks that wait for you",
     text: IS_MOBILE
-      ? "Cadence reminds you to rest your eyes and move, with a gentle notification when each break is due."
-      : "Cadence times eye rests and movement breaks to land in the natural pauses of your work, never mid-thought.",
+      ? "Breather reminds you to rest your eyes and move, with a gentle notification when each break is due."
+      : "Breather times eye rests and movement breaks to land in the natural pauses of your work, never mid-thought.",
   },
   {
     icon: "today",
@@ -38,8 +38,8 @@ const STEPS = [
     tone: "primary",
     title: "Private by design",
     text: IS_MOBILE
-      ? "No account. Your breaks, tasks and history stay on this phone. Cadence only goes online to check for new versions."
-      : "Only the timing between keystrokes is measured, never which keys. No account, and nothing you do leaves this PC. Cadence only goes online to check for new versions.",
+      ? "No account. Your breaks, tasks and history stay on this phone. Breather only goes online to check for new versions."
+      : "Only the timing between keystrokes is measured, never which keys. No account, and nothing you do leaves this PC. Breather only goes online to check for new versions.",
   },
 ];
 

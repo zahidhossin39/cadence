@@ -1,7 +1,7 @@
 //! Android home-screen widget ("Today glance"). The widget itself is Kotlin
-//! (TodayWidget.kt); this side feeds it.
+//! (TodayWidget.kt, TodayWidgetService.kt); this side feeds it.
 //!
-//! Every few seconds while Cadence runs, `sync`:
+//! Every few seconds while Breather runs, `sync`:
 //!   1. collects tasks ticked on the widget (WidgetPlugin.takeDone) and marks
 //!      them done, so a tick works even while the app was closed;
 //!   2. sends a fresh snapshot when anything on it changed.
@@ -78,17 +78,29 @@ pub fn sync(app: &AppHandle, state: &SharedEngineState) {
         // Rounded to the minute so the snapshot only changes when the
         // displayed time would.
         let next_at = (chrono::Utc::now().timestamp() + ch.seconds_remaining as i64) / 60 * 60_000;
-        let tasks: Vec<_> = s
-            .tasks
+        // Every open task, Now first, then Later. The widget scrolls.
+        let open = s.tasks.iter().filter(|t| t.is_open());
+        let (now, later): (Vec<_>, Vec<_>) = open.partition(|t| t.active);
+        let tasks: Vec<_> = now
             .iter()
-            .filter(|t| t.is_open() && t.active)
-            .take(3)
+            .chain(later.iter())
+            .take(40)
             .map(|t| {
+                // Reminder as epoch ms; the widget formats it in local time.
+                let remind_at = t
+                    .remind_at
+                    .as_deref()
+                    .and_then(|r| chrono::DateTime::parse_from_rfc3339(r).ok())
+                    .map(|d| d.timestamp_millis())
+                    .unwrap_or(0);
                 json!({
                     "id": t.id,
                     "title": t.title,
                     "step": t.first_step.clone().unwrap_or_default(),
                     "tag": t.tag.as_ref().map(|g| format!("#{g}")).unwrap_or_default(),
+                    "remindAt": remind_at,
+                    "onBreak": t.remind_on_break,
+                    "later": !t.active,
                 })
             })
             .collect();
@@ -112,4 +124,19 @@ pub fn sync(app: &AppHandle, state: &SharedEngineState) {
             *last = snapshot;
         }
     }
+}
+
+#[derive(Deserialize)]
+struct Action {
+    action: String,
+}
+
+/// What the widget opened the app for ("add" from its + button), once.
+pub fn take_action(app: &AppHandle) -> String {
+    let Some(native) = app.try_state::<Native>() else { return String::new() };
+    native
+        .0
+        .run_mobile_plugin::<Action>("takeAction", json!({}))
+        .map(|a| a.action)
+        .unwrap_or_default()
 }

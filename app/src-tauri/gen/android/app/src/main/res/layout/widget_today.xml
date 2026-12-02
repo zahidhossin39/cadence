@@ -1,128 +1,121 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Today glance widget. Only views RemoteViews allows: LinearLayout,
-     FrameLayout, TextView, ImageView, ProgressBar. -->
+     FrameLayout, TextView, ImageView, ProgressBar, ListView. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:paddingStart="16dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="6dp">
 
+    <!-- Header: ring, stats, next break, + -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <FrameLayout
-            android:layout_width="56dp"
-            android:layout_height="56dp">
+        <LinearLayout
+            android:id="@+id/header"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-            <ProgressBar
-                android:id="@+id/ring"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:indeterminate="false"
-                android:max="12"
-                android:progress="0"
-                android:progressDrawable="@drawable/widget_ring" />
+            <FrameLayout
+                android:layout_width="44dp"
+                android:layout_height="44dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center"
-                android:orientation="vertical">
+                <ProgressBar
+                    android:id="@+id/ring"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:indeterminate="false"
+                    android:max="12"
+                    android:progress="0"
+                    android:progressDrawable="@drawable/widget_ring" />
 
                 <TextView
                     android:id="@+id/ring_count"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
                     android:text="0"
                     android:textColor="@color/widget_text"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/line_next"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/widget_open_hint"
+                    android:textColor="@color/widget_text"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/ring_goal"
-                    android:layout_width="wrap_content"
+                    android:id="@+id/line_stats"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="of 12"
+                    android:layout_marginTop="1dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text=""
                     android:textColor="@color/widget_muted"
-                    android:textSize="9sp" />
+                    android:textSize="12.5sp" />
             </LinearLayout>
-        </FrameLayout>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/line_stats"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:text="Cadence"
-                android:textColor="@color/widget_text"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/line_next"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:text="Open Cadence to start"
-                android:textColor="@color/widget_accent"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/line_focus"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:maxLines="1"
-                android:text=""
-                android:textColor="@color/widget_muted"
-                android:textSize="12sp" />
         </LinearLayout>
+
+        <ImageView
+            android:id="@+id/add_button"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/widget_add_bg"
+            android:contentDescription="@string/widget_add"
+            android:padding="9dp"
+            android:src="@drawable/widget_plus" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/empty"
+    <!-- Every open task. Scrolls when it doesn't fit. -->
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:text="No tasks for today. Tap to pick some."
-        android:textColor="@color/widget_muted"
-        android:textSize="12.5sp"
-        android:visibility="gone" />
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1">
 
-    <LinearLayout
-        android:id="@+id/task1"
-        style="@style/WidgetTaskRow">
-        <ImageView android:id="@+id/task1_check" style="@style/WidgetCheck" android:contentDescription="Mark done" />
-        <TextView android:id="@+id/task1_text" style="@style/WidgetTaskText" />
-        <TextView android:id="@+id/task1_tag" style="@style/WidgetTag" />
-    </LinearLayout>
+        <ListView
+            android:id="@+id/task_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@null"
+            android:dividerHeight="0dp"
+            android:scrollbars="none" />
 
-    <LinearLayout
-        android:id="@+id/task2"
-        style="@style/WidgetTaskRow">
-        <ImageView android:id="@+id/task2_check" style="@style/WidgetCheck" android:contentDescription="Mark done" />
-        <TextView android:id="@+id/task2_text" style="@style/WidgetTaskText" />
-        <TextView android:id="@+id/task2_tag" style="@style/WidgetTag" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/task3"
-        style="@style/WidgetTaskRow">
-        <ImageView android:id="@+id/task3_check" style="@style/WidgetCheck" android:contentDescription="Mark done" />
-        <TextView android:id="@+id/task3_text" style="@style/WidgetTaskText" />
-        <TextView android:id="@+id/task3_tag" style="@style/WidgetTag" />
-    </LinearLayout>
+        <TextView
+            android:id="@+id/empty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:text="@string/widget_empty"
+            android:textColor="@color/widget_muted"
+            android:textSize="13sp" />
+    </FrameLayout>
 </LinearLayout>

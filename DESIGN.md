@@ -1,4 +1,4 @@
-# Design — Cadence
+# Design — Breather (formerly Cadence)
 
 The visual world, recorded from what was actually built.
 
@@ -98,5 +98,5 @@ Same Tauri app and Rust engine. On a phone:
   autostart, Obsidian vault, typing-rhythm fatigue, Hard lock, the rhythm
   chart.
 
-Build with `app/scripts/build-android.ps1`. It writes `Cadence.apk` to the
+Build with `app/scripts/build-android.ps1`. It writes `Breather.apk` to the
 repo root.

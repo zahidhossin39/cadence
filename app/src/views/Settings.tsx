@@ -68,7 +68,7 @@ function UpdateRow() {
   return (
     <div className="setting-row is-static">
       <div className="setting-row__text">
-        <span className="title-s">Cadence {version && `v${version}`}</span>
+        <span className="title-s">Breather {version && `v${version}`}</span>
         <span className="body-s muted" aria-live="polite">{msg || "Tap to look for a newer version."}</span>
       </div>
       {u.status === "available" ? (
@@ -141,7 +141,7 @@ export function SettingsView({ settings, onSettingsUpdated }: SettingsViewProps)
       <header className="page__header rise">
         <div>
           <h1 className="headline-m page__title">Settings</h1>
-          <p className="body-l page__subtitle">Shape Cadence around the way you work.</p>
+          <p className="body-l page__subtitle">Shape Breather around the way you work.</p>
         </div>
         <span className={`chip chip--tonal settings__saved ${saved ? "is-visible" : ""}`} role="status">
           <Icon name="check" size={16} /> Saved
@@ -223,7 +223,7 @@ export function SettingsView({ settings, onSettingsUpdated }: SettingsViewProps)
           helpText="Hold breaks while a fullscreen app or presentation is running."
           onChange={(v) => setValue("dnd_when_fullscreen", v)} />
         <Toggle id="hotkeys_enabled" label="Keyboard shortcuts" checked={local.hotkeys_enabled}
-          helpText="Ctrl+Alt+B takes a break, Ctrl+Alt+F toggles focus, Ctrl+Alt+C shows or hides Cadence."
+          helpText="Ctrl+Alt+B takes a break, Ctrl+Alt+F toggles focus, Ctrl+Alt+C shows or hides Breather."
           onChange={(v) => setValue("hotkeys_enabled", v)} />
 </>)}
       </Section>
@@ -276,26 +276,26 @@ export function SettingsView({ settings, onSettingsUpdated }: SettingsViewProps)
           <p className="body-m">
             {IS_MOBILE ? (
               <>
-                No account. Your breaks, tasks and history stay on this phone. The only thing Cadence fetches is the
+                No account. Your breaks, tasks and history stay on this phone. The only thing Breather fetches is the
                 version number of the newest release.
               </>
             ) : (
               <>
-                Cadence only measures the <strong>rhythm</strong> of your typing, the gaps between keys, to notice when
+                Breather only measures the <strong>rhythm</strong> of your typing, the gaps between keys, to notice when
                 you're getting tired. Which keys you press is never read or stored. No account, and nothing you do
-                leaves this machine. The only thing Cadence fetches is the version number of the newest release.
+                leaves this machine. The only thing Breather fetches is the version number of the newest release.
               </>
             )}
           </p>
         </div>
         {!IS_MOBILE && (<>
 <Toggle id="autostart" label="Start with Windows" checked={local.autostart}
-          helpText="Open Cadence automatically when you log in."
+          helpText="Open Breather automatically when you log in."
           onChange={(v) => setValue("autostart", v)} />
 </>)}
       </Section>
 
-      <Section icon="sparkle" title="Updates" subtitle="New versions come from Cadence's GitHub releases.">
+      <Section icon="sparkle" title="Updates" subtitle="New versions come from Breather's GitHub releases.">
         <Toggle id="check_updates" label="Check for updates" checked={local.check_updates}
           helpText="Look for a new version on launch and every few hours. Nothing installs until you tap Update."
           onChange={(v) => setValue("check_updates", v)} />

@@ -7,3 +7,4 @@
 -keep class com.cadence.desk.WidgetPlugin { *; }
 -keep class com.cadence.desk.WidgetData { *; }
 -keep class com.cadence.desk.TodayWidget { *; }
+-keep class com.cadence.desk.TodayWidgetService { *; }

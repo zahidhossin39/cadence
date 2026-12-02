@@ -41,6 +41,8 @@ export function reminderLabel(t: Task): string | null {
 /** Same rule as tasks::is_fading: the last 2 days before it fades (1 for short decays). */
 export function isFading(t: Task, decayDays: number): boolean {
   if (t.done || t.archived || decayDays <= 0) return false;
+  // A reminder still ahead means it's scheduled, not abandoned (same as decay).
+  if (t.remind_at && !t.reminded) return false;
   const touched = new Date(t.touched).getTime();
   if (Number.isNaN(touched)) return false;
   const ratio = (Date.now() - touched) / (decayDays * 86_400_000);

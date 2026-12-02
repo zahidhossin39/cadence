@@ -248,7 +248,7 @@ pub fn run() {
                             .app_handle()
                             .notification()
                             .builder()
-                            .title("Cadence is still running")
+                            .title("Breather is still running")
                             .body("It's in the tray, still tracking breaks. Quit from there to stop it.")
                             .show();
                     }
@@ -280,6 +280,7 @@ pub fn run() {
             commands::archive_task,
             commands::get_nudge_task,
             commands::pick_today,
+            commands::widget_take_action,
             commands::set_vault_path,
             commands::pick_vault_folder,
             commands::get_day_history,

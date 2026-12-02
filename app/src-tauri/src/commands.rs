@@ -525,3 +525,18 @@ pub fn get_day_history(days: u32, state: State<'_, SharedEngineState>) -> Result
     history.truncate(days as usize);
     Ok(history)
 }
+
+/// The phone widget's pending request ("add"), or "". Async so the plugin
+/// call never blocks Android's main thread while waiting on it.
+#[tauri::command]
+pub async fn widget_take_action(app: tauri::AppHandle) -> String {
+    #[cfg(target_os = "android")]
+    {
+        crate::widget::take_action(&app)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        String::new()
+    }
+}

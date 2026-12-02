@@ -6,4 +6,5 @@ _cadence_debug.txt
 
 # Built Android APK (app/scripts/build-android.ps1)
 Cadence.apk
+Breather.apk
 release-out/

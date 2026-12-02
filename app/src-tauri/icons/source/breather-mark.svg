@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Android adaptive-icon foreground: the leaf alone, scaled into the
+       centre safe zone (the launcher masks the outer third). The dark
+       background is the ic_launcher_background colour. -->
+  <defs>
+    <linearGradient id="leaf" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#B2F0DE"/>
+      <stop offset="1" stop-color="#5DB59F"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(512 512) scale(0.86) translate(-512 -512)">
+    <circle cx="512" cy="512" r="388" fill="none" stroke="#7DD6C0" stroke-opacity="0.10" stroke-width="18"/>
+    <g transform="rotate(45 512 512)">
+      <path d="M512 788 C 316 690 320 378 512 236 C 708 372 704 712 512 788 Z" fill="url(#leaf)"/>
+      <path d="M512 742 C 456 610 570 448 512 300" fill="none" stroke="#0E1513" stroke-width="30" stroke-linecap="round"/>
+      <path d="M512 786 L 512 846" fill="none" stroke="#5DB59F" stroke-width="30" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

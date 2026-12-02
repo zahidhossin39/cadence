@@ -6,7 +6,7 @@ import { Icon } from "./Icon";
 import "./PickToday.css";
 
 /*
-  Morning pick: the first time Cadence opens each day, choose up to the cap
+  Morning pick: the first time Breather opens each day, choose up to the cap
   (3 by default) for today. Those become the Now list, the widget, and what
   breaks ask about. "Not now" keeps the current list and doesn't ask again
   today.

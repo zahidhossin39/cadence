@@ -1,5 +1,6 @@
 package com.cadence.desk
 
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.LayerDrawable
@@ -42,6 +43,20 @@ class MainActivity : TauriActivity() {
       bg.setLayerHeight(1, bottom)
       WindowInsetsCompat.CONSUMED
     }
+    noteWidgetAction(intent)
+  }
+
+  // singleTask: a widget tap while the app is open arrives here.
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    noteWidgetAction(intent)
+  }
+
+  /** The widget's + button: leave an "add" request for the page to pick up. */
+  private fun noteWidgetAction(intent: Intent?) {
+    if (intent?.action != TodayWidget.ACTION_ADD) return
+    getSharedPreferences(TodayWidget.PREFS, MODE_PRIVATE)
+      .edit().putString(TodayWidget.KEY_ACTION, "add").commit()
   }
 
   private companion object {

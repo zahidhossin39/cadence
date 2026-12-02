@@ -148,7 +148,7 @@ fn task_checks(app: &AppHandle, st: &mut EngineState) -> bool {
     let now = Utc::now();
 
     // Phones get task reminders scheduled with the OS (mobile/reminders.ts),
-    // which fire even when Cadence is closed; sending here too would double them.
+    // which fire even when Breather is closed; sending here too would double them.
     #[cfg(desktop)]
     for t in st.tasks.iter_mut().filter(|t| t.is_open() && !t.reminded) {
         let due = t
@@ -180,12 +180,12 @@ fn task_checks(app: &AppHandle, st: &mut EngineState) -> bool {
         let (title, body) = if fading.len() == 1 {
             (
                 format!("“{}” is about to fade", st.tasks[fading[0]].title),
-                "Still want to do it? Open Cadence to keep it or let it go.".to_string(),
+                "Still want to do it? Open Breather to keep it or let it go.".to_string(),
             )
         } else {
             (
                 format!("{} tasks are about to fade", fading.len()),
-                "Open Cadence to decide which ones to keep.".to_string(),
+                "Open Breather to decide which ones to keep.".to_string(),
             )
         };
         notify(app, &title, &body);

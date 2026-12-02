@@ -84,6 +84,14 @@ let tasks: Task[] = [
   task("3", "Reply to the landlord", { remind_on_break: true }),
   task("4", "Book a dentist appointment", { active: false, tag: "health" }),
   task("5", "Clean the desk", { active: false }),
+  // Untouched for 6 of 7 days: shows in "About to fade".
+  task("6", "Return the library book", { active: false, touched: iso(6 * DAY) }),
+  // Just as old, but a reminder is still ahead: must NOT show there.
+  task("7", "Renew passport", {
+    active: false,
+    touched: iso(6 * DAY),
+    remind_at: new Date(now + 2 * DAY).toISOString(),
+  }),
 ];
 
 const snapshot = (): LiveSnapshot => ({
@@ -122,7 +130,15 @@ export function installDevMock() {
         tasks = tasks.map((t) => (t.id === a.id ? { ...t, done: true, active: false } : t));
         return tasks.find((t) => t.id === a.id);
       case "toggle_task_active":
-        tasks = tasks.map((t) => (t.id === a.id ? { ...t, active: !t.active } : t));
+        tasks = tasks.map((t) => (t.id === a.id ? { ...t, active: !t.active, touched: iso(0) } : t));
+        return tasks.find((t) => t.id === a.id);
+      case "set_task_when":
+        tasks = tasks.map((t) =>
+          t.id === a.id ? { ...t, remind_at: new Date(now + DAY).toISOString(), reminded: false, touched: iso(0) } : t
+        );
+        return tasks.find((t) => t.id === a.id);
+      case "archive_task":
+        tasks = tasks.map((t) => (t.id === a.id ? { ...t, archived: true, active: false } : t));
         return tasks.find((t) => t.id === a.id);
       case "check_update":
         return null;

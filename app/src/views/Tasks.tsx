@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Icon } from "../components/Icon";
 import { Settings, Task } from "../types";
@@ -7,6 +7,8 @@ import "./Tasks.css";
 
 type TasksViewProps = {
   settings: Settings | null;
+  /** Opened from the widget's + button: put the cursor in the add field. */
+  autoFocusAdd?: boolean;
 };
 
 type RowAction = { icon: string; label: string; onClick: () => void; danger?: boolean };
@@ -41,8 +43,9 @@ function ChipPick({
   );
 }
 
-export function TasksView({ settings }: TasksViewProps) {
+export function TasksView({ settings, autoFocusAdd }: TasksViewProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const addRef = useRef<HTMLInputElement>(null);
   const [newTitle, setNewTitle] = useState("");
   const [newTag, setNewTag] = useState<string | null>(null);
   const [newWhen, setNewWhen] = useState<string | null>(null);
@@ -57,6 +60,9 @@ export function TasksView({ settings }: TasksViewProps) {
   };
 
   useEffect(reload, []);
+  useEffect(() => {
+    if (autoFocusAdd) addRef.current?.focus();
+  }, [autoFocusAdd]);
 
   const fail = (err: unknown) => {
     if (typeof err === "string") setError(err);
@@ -304,6 +310,7 @@ export function TasksView({ settings }: TasksViewProps) {
           <Icon name="plus" size={22} className="task-add__icon" />
           <input
             type="text"
+            ref={addRef}
             className="task-add__input body-l"
             placeholder="Add something to do…"
             aria-label="New task"

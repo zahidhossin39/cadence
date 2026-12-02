@@ -47,6 +47,8 @@ export default function App() {
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   // Bumped when tasks change outside the Tasks view, so it reloads.
   const [taskVersion, setTaskVersion] = useState(0);
+  // Set briefly when the widget's + button opened the app.
+  const [focusAdd, setFocusAdd] = useState(false);
 
   const mainRef = useRef<HTMLElement>(null);
   const setActiveTab = (tab: Tab) => {
@@ -129,6 +131,29 @@ export default function App() {
     };
   }, []);
 
+  // The widget's + button opens the app and leaves an "add" request behind.
+  useEffect(() => {
+    if (!IS_MOBILE) return;
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      invoke<string>("widget_take_action")
+        .then((action) => {
+          if (action !== "add") return;
+          setActiveTab("tasks");
+          setFocusAdd(true);
+          window.setTimeout(() => setFocusAdd(false), 800);
+        })
+        .catch(() => {});
+    };
+    check();
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => {
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+    };
+  }, []);
+
   // Background update checks, unless turned off in Settings.
   const checkUpdates = settings?.check_updates;
   useEffect(() => {
@@ -164,7 +189,14 @@ export default function App() {
       <nav className="rail" aria-label="Main">
         <div className="rail__brand" aria-hidden="true">
           <span className="rail__logo">
-            <span className="rail__logo-dot" />
+            {/* The app icon's leaf (src-tauri/icons/source/breather-tile.svg). */}
+            <svg className="rail__leaf" viewBox="0 0 1024 1024" width="30" height="30">
+              <g transform="rotate(45 512 512)">
+                <path d="M512 788 C 316 690 320 378 512 236 C 708 372 704 712 512 788 Z" fill="var(--md-primary)" />
+                <path d="M512 742 C 456 610 570 448 512 300" fill="none" stroke="var(--md-surface-container-lowest)" strokeWidth="44" strokeLinecap="round" />
+                <path d="M512 786 L 512 846" fill="none" stroke="var(--md-primary)" strokeWidth="44" strokeLinecap="round" />
+              </g>
+            </svg>
           </span>
         </div>
 
@@ -209,7 +241,7 @@ export default function App() {
               nowMinute={nowMinute}
             />
           )}
-          {activeTab === "tasks" && <TasksView key={taskVersion} settings={settings} />}
+          {activeTab === "tasks" && <TasksView key={taskVersion} settings={settings} autoFocusAdd={focusAdd} />}
           {activeTab === "log" && <LogView />}
           {activeTab === "settings" && (
             <SettingsView settings={settings} onSettingsUpdated={setSettings} />

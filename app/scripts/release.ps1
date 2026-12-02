@@ -1,4 +1,4 @@
-# Builds and publishes a Cadence release on GitHub, for Windows and Android.
+# Builds and publishes a Breather release on GitHub, for Windows and Android.
 #
 #   powershell -ExecutionPolicy Bypass -File app\scripts\release.ps1 -Version 0.1.1 -Notes "What changed"
 #
@@ -73,16 +73,16 @@ if (-not $exe -or -not (Test-Path "$($exe.FullName).sig")) {
   # Without the .sig every installed copy would refuse this update forever.
   throw "No signed installer for $Version in $nsis"
 }
-$exeName = "Cadence_${Version}_Windows_x64-setup.exe"
+$exeName = "Breather_${Version}_Windows_x64-setup.exe"
 Copy-Item $exe.FullName (Join-Path $out $exeName)
 Copy-Item "$($exe.FullName).sig" (Join-Path $out "$exeName.sig")
 
 # 3. Android APK.
-$apkName = "Cadence_${Version}_Android.apk"
+$apkName = "Breather_${Version}_Android.apk"
 if (-not $SkipAndroid) {
   Write-Host "== Building Android APK"
   & (Join-Path $PSScriptRoot "build-android.ps1")
-  Copy-Item (Join-Path $root "Cadence.apk") (Join-Path $out $apkName)
+  Copy-Item (Join-Path $root "Breather.apk") (Join-Path $out $apkName)
 }
 
 # 4. latest.json: what installed copies read to find this release.
@@ -104,10 +104,10 @@ Write-Host "== Built into $out"
 Get-ChildItem $out | ForEach-Object { "   {0}  ({1:N1} MB)" -f $_.Name, ($_.Length / 1MB) }
 if ($Build) { return }
 } else {
-  foreach ($n in "Cadence_${Version}_Windows_x64-setup.exe", "latest.json") {
+  foreach ($n in "Breather_${Version}_Windows_x64-setup.exe", "latest.json") {
     if (-not (Test-Path (Join-Path $out $n))) { throw "$n not in ${out}: run with -Build first" }
   }
-  $exeName = "Cadence_${Version}_Windows_x64-setup.exe"; $apkName = "Cadence_${Version}_Android.apk"
+  $exeName = "Breather_${Version}_Windows_x64-setup.exe"; $apkName = "Breather_${Version}_Android.apk"
 }
 
 # 5. Commit, tag, push, publish.
@@ -124,13 +124,13 @@ $Notes
 
 **Android**: download ``$apkName`` on your phone, open it, and allow installs from your browser or files app when asked.
 
-Already have Cadence? It finds this update by itself and offers it in the app (Settings > Updates > Check now).
+Already installed (as Breather or Cadence)? It finds this update by itself and offers it in the app (Settings > Updates > Check now).
 "@
 $assets = Get-ChildItem $out | ForEach-Object { $_.FullName }
 # Notes go through a file: PowerShell 5.1 splits a multi-line argument into
 # separate words, which gh then reads as file names.
 $notesFile = Join-Path $out "notes.md"
 [IO.File]::WriteAllText($notesFile, $body)
-gh release create $tag @assets --repo $Repo --title "Cadence $tag" --notes-file $notesFile --latest
+gh release create $tag @assets --repo $Repo --title "Breather $tag" --notes-file $notesFile --latest
 if ($LASTEXITCODE -ne 0) { throw "gh release create failed. The tag is already pushed: rerun just the gh release create line above." }
 Write-Host "== Released: https://github.com/$Repo/releases/tag/$tag"

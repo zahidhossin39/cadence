@@ -19,23 +19,23 @@ export function UpdateBanner() {
   const pct = u.progress >= 0 ? Math.round(u.progress * 100) : null;
   const title =
     u.status === "downloading"
-      ? `Downloading Cadence ${u.version ?? ""}`
+      ? `Downloading Breather ${u.version ?? ""}`
       : u.status === "needs-permission"
       ? "One more step"
       : u.status === "installing"
       ? "Finish in the installer"
       : u.status === "error"
       ? "Update didn't finish"
-      : `Cadence ${u.version} is ready`;
+      : `Breather ${u.version} is ready`;
   const body =
     u.status === "downloading"
       ? pct !== null
         ? `${pct}%`
         : "Starting…"
       : u.status === "needs-permission"
-      ? "Allow Cadence to install updates in the screen that opened, then come back and tap Update."
+      ? "Allow Breather to install updates in the screen that opened, then come back and tap Update."
       : u.status === "installing"
-      ? "Tap Update in Android's installer. Cadence reopens on the new version."
+      ? "Tap Update in Android's installer. Breather reopens on the new version."
       : u.status === "error"
       ? "Check your connection and try again."
       : "A new version is out. It takes a few seconds and keeps all your data.";

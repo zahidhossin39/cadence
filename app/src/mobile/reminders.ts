@@ -14,13 +14,13 @@ import { LiveSnapshot, Task } from "../types";
   Android pauses an app soon after it leaves the screen, so the Rust timer
   can't be trusted to fire a notification on its own. Instead, each break's
   due time is handed to the OS as a scheduled notification, which fires
-  whether or not Cadence is still running. It's rescheduled only when the due
+  whether or not Breather is still running. It's rescheduled only when the due
   time moves by more than a minute, so a ticking clock doesn't churn alarms.
 */
 
 const CHANNELS = {
-  eyes: { id: 101, title: "Time for an eye rest", body: "Look at something far away for a moment. Open Cadence to start." },
-  move: { id: 102, title: "Time to move", body: "Stand up and stretch for a few minutes. Open Cadence to start." },
+  eyes: { id: 101, title: "Time for an eye rest", body: "Look at something far away for a moment. Open Breather to start." },
+  move: { id: 102, title: "Time to move", body: "Stand up and stretch for a few minutes. Open Breather to start." },
 } as const;
 
 type Key = keyof typeof CHANNELS;

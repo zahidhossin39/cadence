@@ -21,7 +21,7 @@ pub fn show_overlays(app: &tauri::AppHandle, stage: &str) {
             win
         } else {
             match WebviewWindowBuilder::new(app, &label, url)
-                .title("Cadence break")
+                .title("Breather break")
                 .decorations(false)
                 .transparent(true)
                 .always_on_top(true)
