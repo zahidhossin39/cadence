@@ -4,7 +4,13 @@ import android.app.Activity
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
+import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import android.webkit.WebView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
@@ -49,19 +55,35 @@ class WidgetPlugin(private val activity: Activity) : Plugin(activity) {
     val p = prefs()
     val action = p.getString(TodayWidget.KEY_ACTION, "") ?: ""
     p.edit().remove(TodayWidget.KEY_ACTION).apply()
+    if (action.isNotEmpty()) Log.d("BreatherWidget", "widget action: $action")
     invoke.resolve(JSObject().put("action", action))
     // The page focuses the add field when it gets "add", but Android won't
     // raise the keyboard for a focus that no tap caused. Ask for it once the
     // field has focus.
+    // Retried, because a cold start can take a few seconds to get window
+    // focus; stops as soon as the keyboard is up.
     if (action == "add") {
       val handler = Handler(Looper.getMainLooper())
-      for (delay in longArrayOf(400, 900)) {
+      for (delay in longArrayOf(300, 800, 1500, 2500, 4000)) {
         handler.postDelayed({
-          val view = activity.currentFocus ?: return@postDelayed
+          val web = findWebView(activity.window.decorView) ?: return@postDelayed
+          val insets = ViewCompat.getRootWindowInsets(web)
+          val shown = insets?.isVisible(WindowInsetsCompat.Type.ime()) == true
+          Log.d("BreatherWidget", "keyboard try at ${delay}ms: shown=$shown focus=${web.hasWindowFocus()}")
+          if (shown || !web.hasWindowFocus()) return@postDelayed
+          web.requestFocus()
           val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-          imm.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+          imm.showSoftInput(web, 0)
         }, delay)
       }
     }
+  }
+
+  private fun findWebView(view: View): WebView? {
+    if (view is WebView) return view
+    if (view is ViewGroup) {
+      for (i in 0 until view.childCount) findWebView(view.getChildAt(i))?.let { return it }
+    }
+    return null
   }
 }
