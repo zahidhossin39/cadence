@@ -41,6 +41,9 @@ pub struct Settings {
     pub daily_break_goal: u32,
     #[serde(default = "yes")]
     pub check_updates: bool,
+    /// Local date (YYYY-MM-DD) of the last "pick today's 3", so it's asked once a day.
+    #[serde(default)]
+    pub last_pick_date: String,
 }
 
 fn default_view() -> String {
@@ -87,6 +90,7 @@ impl Default for Settings {
             onboarded: false,
             daily_break_goal: default_goal(),
             check_updates: true,
+            last_pick_date: String::new(),
         }
     }
 }

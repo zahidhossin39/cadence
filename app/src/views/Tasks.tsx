@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Icon } from "../components/Icon";
 import { Settings, Task } from "../types";
+import { WHEN_CHOICES, allTags, isFading, reminderLabel } from "../taskTime";
 import "./Tasks.css";
 
 type TasksViewProps = {
@@ -10,11 +11,46 @@ type TasksViewProps = {
 
 type RowAction = { icon: string; label: string; onClick: () => void; danger?: boolean };
 
+/** One-choice chip row. Tapping the chosen chip again clears it. */
+function ChipPick({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { key: string; label: string }[];
+  value: string | null;
+  onChange: (v: string | null) => void;
+}) {
+  return (
+    <div className="chip-pick" role="group" aria-label={label}>
+      <span className="label-m muted chip-pick__label">{label}</span>
+      {options.map((o) => (
+        <button
+          key={o.key}
+          type="button"
+          className="pick-chip state"
+          aria-pressed={value === o.key}
+          onClick={() => onChange(value === o.key ? null : o.key)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function TasksView({ settings }: TasksViewProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [newTitle, setNewTitle] = useState("");
+  const [newTag, setNewTag] = useState<string | null>(null);
+  const [newWhen, setNewWhen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [completing, setCompleting] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [stepDraft, setStepDraft] = useState("");
+  const [tagDraft, setTagDraft] = useState("");
 
   const reload = () => {
     invoke<Task[]>("list_tasks").then(setTasks).catch(() => {});
@@ -27,21 +63,21 @@ export function TasksView({ settings }: TasksViewProps) {
     else if (err instanceof Error) setError(err.message);
   };
 
-  const handleAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
-    invoke<Task>("add_task", { title: newTitle.trim() })
+  const run = (cmd: string, args: Record<string, unknown>) =>
+    invoke(cmd, args)
       .then(() => {
-        setNewTitle("");
         setError(null);
         reload();
       })
       .catch(fail);
-  };
 
-  const handleToggleActive = (id: string) => {
-    invoke<Task>("toggle_task_active", { id })
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    invoke<Task>("add_task", { title: newTitle.trim(), tag: newTag, when: newWhen })
       .then(() => {
+        setNewTitle("");
+        setNewWhen(null);
         setError(null);
         reload();
       })
@@ -62,23 +98,27 @@ export function TasksView({ settings }: TasksViewProps) {
     }, 420);
   };
 
-  const handleDelete = (id: string) => {
-    invoke("delete_task", { id })
-      .then(() => {
-        setError(null);
-        reload();
-      })
-      .catch(() => {});
+  const openEditor = (t: Task) => {
+    if (editing === t.id) {
+      setEditing(null);
+      return;
+    }
+    setEditing(t.id);
+    setStepDraft(t.first_step ?? "");
+    setTagDraft("");
   };
 
   const wipLimit = settings?.wip_limit ?? 3;
   const decayDays = settings?.task_decay_days ?? 14;
+  const tags = allTags(tasks);
+  const tagOptions = tags.map((t) => ({ key: t, label: `#${t}` }));
 
   const open = tasks.filter((t) => !t.archived && !t.done);
   const active = open.filter((t) => t.active);
   const parked = open.filter((t) => !t.active);
   const done = tasks.filter((t) => t.done);
   const faded = tasks.filter((t) => t.archived && !t.done);
+  const fading = open.filter((t) => isFading(t, decayDays));
 
   // Untouched tasks gently fade instead of turning into overdue guilt.
   const freshness = (touched: string) => {
@@ -88,45 +128,164 @@ export function TasksView({ settings }: TasksViewProps) {
     return Math.max(0.4, 1 - (days / Math.max(1, decayDays)) * 0.6);
   };
 
-  const row = (task: Task, actions: RowAction[], checkable = true) => (
-    <li
-      key={task.id}
-      className={`task state ${completing === task.id ? "is-completing" : ""} ${task.done ? "is-done" : ""}`}
-      style={{ opacity: checkable ? freshness(task.touched) : undefined }}
-    >
-      {checkable ? (
-        <button
-          type="button"
-          className="task__check"
-          aria-label={`Mark "${task.title}" done`}
-          onClick={() => handleComplete(task.id)}
-        >
-          <Icon name="check" size={14} />
+  const editor = (t: Task) => (
+    <div className="task-editor">
+      <ChipPick
+        label="Tag"
+        options={tagOptions}
+        value={t.tag}
+        onChange={(v) => run("set_task_tag", { id: t.id, tag: v })}
+      />
+      <form
+        className="task-editor__row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (tagDraft.trim()) run("set_task_tag", { id: t.id, tag: tagDraft });
+          setTagDraft("");
+        }}
+      >
+        <input
+          className="task-editor__input body-m"
+          placeholder="New tag"
+          aria-label="New tag"
+          value={tagDraft}
+          maxLength={16}
+          onChange={(e) => setTagDraft(e.target.value)}
+        />
+        <button type="submit" className="btn btn--text state" disabled={!tagDraft.trim()}>
+          Add tag
         </button>
-      ) : (
-        <span className="task__check task__check--static" aria-hidden="true">
-          <Icon name="check" size={14} />
-        </span>
+      </form>
+      <ChipPick
+        label="Remind"
+        options={WHEN_CHOICES}
+        value={null}
+        onChange={(v) => v && run("set_task_when", { id: t.id, when: v })}
+      />
+      {reminderLabel(t) && (
+        <button type="button" className="btn btn--text state task-editor__clear" onClick={() => run("set_task_when", { id: t.id, when: "none" })}>
+          Clear reminder ({reminderLabel(t)})
+        </button>
       )}
-      <span className="body-l task__title">{task.title}</span>
-      <span className="task__actions">
-        {actions.map((a) => (
-          <button
-            key={a.label}
-            type="button"
-            className={`icon-btn icon-btn--sm state ${a.danger ? "btn--danger" : ""}`}
-            aria-label={`${a.label} "${task.title}"`}
-            title={a.label}
-            onClick={a.onClick}
-          >
-            <Icon name={a.icon} size={18} />
-          </button>
-        ))}
-      </span>
-    </li>
+      <form
+        className="task-editor__row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          run("set_task_step", { id: t.id, step: stepDraft });
+        }}
+      >
+        <input
+          className="task-editor__input body-m"
+          placeholder="First tiny step (2 minutes or less)"
+          aria-label="First tiny step"
+          value={stepDraft}
+          onChange={(e) => setStepDraft(e.target.value)}
+        />
+        <button type="submit" className="btn btn--tonal state">
+          Save step
+        </button>
+      </form>
+    </div>
   );
 
-  const del = (id: string): RowAction => ({ icon: "trash", label: "Delete", onClick: () => handleDelete(id), danger: true });
+  const row = (task: Task, actions: RowAction[], checkable = true) => {
+    const when = reminderLabel(task);
+    const isEditing = editing === task.id;
+    return (
+      <li
+        key={task.id}
+        className={`task state ${completing === task.id ? "is-completing" : ""} ${task.done ? "is-done" : ""} ${isEditing ? "is-editing" : ""}`}
+        style={{ opacity: checkable && !isEditing ? freshness(task.touched) : undefined }}
+      >
+        <div className="task__main">
+          {checkable ? (
+            <button
+              type="button"
+              className="task__check"
+              aria-label={`Mark "${task.title}" done`}
+              onClick={() => handleComplete(task.id)}
+            >
+              <Icon name="check" size={14} />
+            </button>
+          ) : (
+            <span className="task__check task__check--static" aria-hidden="true">
+              <Icon name="check" size={14} />
+            </span>
+          )}
+          <button
+            type="button"
+            className="task__body"
+            disabled={!checkable}
+            aria-expanded={checkable ? isEditing : undefined}
+            onClick={() => checkable && openEditor(task)}
+          >
+            <span className="body-l task__title">{task.title}</span>
+            {(task.tag || when || task.steps_done > 0) && (
+              <span className="task__meta">
+                {task.tag && <span className="task__tag">#{task.tag}</span>}
+                {when && (
+                  <span className="task__when">
+                    <Icon name="bell" size={13} /> {when}
+                  </span>
+                )}
+                {task.steps_done > 0 && (
+                  <span className="task__steps">
+                    {task.steps_done} step{task.steps_done === 1 ? "" : "s"} done
+                  </span>
+                )}
+              </span>
+            )}
+          </button>
+          <span className="task__actions">
+            {actions.map((a) => (
+              <button
+                key={a.label}
+                type="button"
+                className={`icon-btn icon-btn--sm state ${a.danger ? "btn--danger" : ""}`}
+                aria-label={`${a.label} "${task.title}"`}
+                title={a.label}
+                onClick={a.onClick}
+              >
+                <Icon name={a.icon} size={18} />
+              </button>
+            ))}
+          </span>
+        </div>
+        {checkable && task.first_step && !isEditing && (
+          <div className="task__step">
+            <Icon name="arrow" size={14} />
+            <span className="body-m task__step-text">{task.first_step}</span>
+            <button
+              type="button"
+              className="btn btn--text state task__step-done"
+              onClick={() => {
+                invoke("complete_step", { id: task.id, next: null })
+                  .then(() => {
+                    reload();
+                    setEditing(task.id);
+                    setStepDraft("");
+                  })
+                  .catch(fail);
+              }}
+            >
+              Step done
+            </button>
+          </div>
+        )}
+        {isEditing && editor(task)}
+      </li>
+    );
+  };
+
+  // "Today" from the fade check-in: onto the Now list if there's room,
+  // otherwise a reminder tonight. Either way it's touched, so it stops fading.
+  const keepToday = (t: Task) => {
+    const viaReminder = () => run("set_task_when", { id: t.id, when: "tonight" });
+    if (t.active || active.length >= wipLimit) viaReminder();
+    else run("toggle_task_active", { id: t.id });
+  };
+
+  const del = (id: string): RowAction => ({ icon: "trash", label: "Delete", onClick: () => run("delete_task", { id }), danger: true });
 
   return (
     <div className="page tasks">
@@ -134,24 +293,33 @@ export function TasksView({ settings }: TasksViewProps) {
         <div>
           <h1 className="headline-m page__title">Tasks</h1>
           <p className="body-l page__subtitle">
-            A short list you'll actually open. Up to {wipLimit} at a time.
+            A short list you'll actually open. Up to {wipLimit} at a time. Tap a task to tag it, set a reminder, or
+            give it a tiny first step.
           </p>
         </div>
       </header>
 
-      <form className="task-add rise" onSubmit={handleAdd}>
-        <Icon name="plus" size={22} className="task-add__icon" />
-        <input
-          type="text"
-          className="task-add__input body-l"
-          placeholder="Add something to do…"
-          aria-label="New task"
-          value={newTitle}
-          onChange={(e) => setNewTitle(e.target.value)}
-        />
-        <button type="submit" className="btn btn--filled state" disabled={!newTitle.trim()}>
-          Add
-        </button>
+      <form className="task-add-wrap rise" onSubmit={handleAdd}>
+        <div className="task-add">
+          <Icon name="plus" size={22} className="task-add__icon" />
+          <input
+            type="text"
+            className="task-add__input body-l"
+            placeholder="Add something to do…"
+            aria-label="New task"
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+          />
+          <button type="submit" className="btn btn--filled state" disabled={!newTitle.trim()}>
+            Add
+          </button>
+        </div>
+        {newTitle.trim() && (
+          <div className="task-add__options">
+            <ChipPick label="Tag" options={tagOptions} value={newTag} onChange={setNewTag} />
+            <ChipPick label="Remind" options={WHEN_CHOICES} value={newWhen} onChange={setNewWhen} />
+          </div>
+        )}
       </form>
 
       {error && (
@@ -159,6 +327,36 @@ export function TasksView({ settings }: TasksViewProps) {
           <Icon name="bell" size={18} />
           {error}
         </div>
+      )}
+
+      {fading.length > 0 && (
+        <section className="card fade-check rise" aria-label="Tasks about to fade">
+          <header className="fade-check__head">
+            <Icon name="leaf" size={20} />
+            <div>
+              <h2 className="title-m">About to fade</h2>
+              <p className="body-s muted">Untouched for a while. Still want to do these?</p>
+            </div>
+          </header>
+          <ul className="fade-check__list">
+            {fading.map((t) => (
+              <li key={t.id} className="fade-check__item">
+                <span className="body-l fade-check__title">{t.title}</span>
+                <span className="fade-check__acts">
+                  <button type="button" className="btn btn--tonal state" onClick={() => keepToday(t)}>
+                    Today
+                  </button>
+                  <button type="button" className="btn btn--text state" onClick={() => run("set_task_when", { id: t.id, when: "next_week" })}>
+                    Next week
+                  </button>
+                  <button type="button" className="btn btn--text state" onClick={() => run("archive_task", { id: t.id })}>
+                    Let it go
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <section className="card task-group rise">
@@ -176,7 +374,7 @@ export function TasksView({ settings }: TasksViewProps) {
         {active.length > 0 ? (
           <ul className="task-list">
             {active.map((t) =>
-              row(t, [{ icon: "park", label: "Move to later", onClick: () => handleToggleActive(t.id) }, del(t.id)])
+              row(t, [{ icon: "park", label: "Move to later", onClick: () => run("toggle_task_active", { id: t.id }) }, del(t.id)])
             )}
           </ul>
         ) : (
@@ -200,7 +398,7 @@ export function TasksView({ settings }: TasksViewProps) {
         {parked.length > 0 ? (
           <ul className="task-list">
             {parked.map((t) =>
-              row(t, [{ icon: "arrow", label: "Start now", onClick: () => handleToggleActive(t.id) }, del(t.id)])
+              row(t, [{ icon: "arrow", label: "Start now", onClick: () => run("toggle_task_active", { id: t.id }) }, del(t.id)])
             )}
           </ul>
         ) : (
@@ -235,7 +433,7 @@ export function TasksView({ settings }: TasksViewProps) {
           </p>
           <ul className="task-list">
             {faded.map((t) =>
-              row(t, [{ icon: "revive", label: "Bring back", onClick: () => handleToggleActive(t.id) }, del(t.id)], false)
+              row(t, [{ icon: "revive", label: "Bring back", onClick: () => run("toggle_task_active", { id: t.id }) }, del(t.id)], false)
             )}
           </ul>
         </details>

@@ -61,6 +61,14 @@ export type Task = {
   done: boolean;
   done_at: string | null;
   archived: boolean;
+  tag: string | null;
+  remind_at: string | null;
+  remind_on_break: boolean;
+  reminded: boolean;
+  first_step: string | null;
+  steps_done: number;
+  fade_asked: boolean;
+  last_nudged: string | null;
 };
 
 export type Settings = {
@@ -79,6 +87,7 @@ export type Settings = {
   escalation_dim_secs: number;
   autostart: boolean;
   check_updates: boolean;
+  last_pick_date: string;
   vault_path: string | null;
   wip_limit: number;
   task_decay_days: number;

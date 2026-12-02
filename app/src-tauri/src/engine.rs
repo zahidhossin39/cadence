@@ -135,6 +135,67 @@ pub struct BreakEndedPayload {
 /// Reads what is already on disk before writing so that focus sessions, which
 /// are appended by a different code path, survive the write — and folds today's
 /// live counters in, so a restart or reboot mid-day does not lose them.
+fn notify(app: &AppHandle, title: &str, body: &str) {
+    use tauri_plugin_notification::NotificationExt;
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+
+/// Task reminders that came due, and tasks about to fade. Returns true when
+/// a task changed and needs saving.
+fn task_checks(app: &AppHandle, st: &mut EngineState) -> bool {
+    let mut changed = false;
+    let now = Utc::now();
+
+    // Phones get task reminders scheduled with the OS (mobile/reminders.ts),
+    // which fire even when Cadence is closed; sending here too would double them.
+    #[cfg(desktop)]
+    for t in st.tasks.iter_mut().filter(|t| t.is_open() && !t.reminded) {
+        let due = t
+            .remind_at
+            .as_deref()
+            .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+            .map(|d| d.with_timezone(&Utc) <= now)
+            .unwrap_or(false);
+        if due {
+            let body = match &t.first_step {
+                Some(step) => format!("First step: {step}"),
+                None => "You asked to be reminded now.".to_string(),
+            };
+            notify(app, &t.title, &body);
+            t.reminded = true;
+            changed = true;
+        }
+    }
+
+    let decay = st.settings.task_decay_days;
+    let fading: Vec<usize> = st
+        .tasks
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| !t.fade_asked && crate::tasks::is_fading(t, decay))
+        .map(|(i, _)| i)
+        .collect();
+    if !fading.is_empty() {
+        let (title, body) = if fading.len() == 1 {
+            (
+                format!("“{}” is about to fade", st.tasks[fading[0]].title),
+                "Still want to do it? Open Cadence to keep it or let it go.".to_string(),
+            )
+        } else {
+            (
+                format!("{} tasks are about to fade", fading.len()),
+                "Open Cadence to decide which ones to keep.".to_string(),
+            )
+        };
+        notify(app, &title, &body);
+        for i in fading {
+            st.tasks[i].fade_asked = true;
+        }
+        changed = true;
+    }
+    changed
+}
+
 fn persist(st: &mut EngineState) {
     let mut data = st.storage.load_state();
     data.days = st.days_history.clone();
@@ -280,6 +341,9 @@ pub fn start_engine(
             // watcher once a second all day. Half-minute cadence is plenty for a
             // day summary and keeps at most 30s of counters at risk on a crash.
             if ticks % 30 == 0 {
+                if task_checks(&app, st) {
+                    st.storage.save_tasks(&st.tasks);
+                }
                 persist(st);
                 let avg = st.day_state.fatigue_avg;
                 vault::write_day_summary(settings.vault_path.as_deref(), &st.day_state, avg);

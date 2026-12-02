@@ -5,7 +5,8 @@ import {
   Schedule,
   sendNotification,
 } from "@tauri-apps/plugin-notification";
-import { LiveSnapshot } from "../types";
+import { invoke } from "@tauri-apps/api/core";
+import { LiveSnapshot, Task } from "../types";
 
 /*
   Android break reminders.
@@ -40,6 +41,57 @@ function clear(key: Key) {
   if (scheduledAt[key] === undefined) return;
   delete scheduledAt[key];
   cancel([CHANNELS[key].id]).catch(() => {});
+}
+
+/* ---- Task reminders ----------------------------------------------- */
+
+// Notification ids for tasks live above the break ids (101, 102).
+function taskNotifId(taskId: string): number {
+  let h = 0;
+  for (let i = 0; i < taskId.length; i++) h = (h * 31 + taskId.charCodeAt(i)) | 0;
+  return 1000 + (Math.abs(h) % 900_000);
+}
+
+const taskScheduled = new Map<number, number>(); // notification id -> fire time
+
+/** Hand every future task reminder to Android; cancel ones that went away. */
+export async function syncTaskReminders() {
+  if (!allowed) return;
+  let tasks: Task[];
+  try {
+    tasks = await invoke<Task[]>("list_tasks");
+  } catch {
+    return;
+  }
+  const now = Date.now();
+  const want = new Map<number, { at: number; task: Task }>();
+  for (const t of tasks) {
+    if (t.done || t.archived || t.reminded || !t.remind_at) continue;
+    const at = new Date(t.remind_at).getTime();
+    if (Number.isNaN(at) || at <= now) continue;
+    want.set(taskNotifId(t.id), { at, task: t });
+  }
+  for (const [id] of taskScheduled) {
+    if (!want.has(id)) {
+      taskScheduled.delete(id);
+      cancel([id]).catch(() => {});
+    }
+  }
+  for (const [id, { at, task }] of want) {
+    if (taskScheduled.get(id) === at) continue;
+    if (taskScheduled.has(id)) cancel([id]).catch(() => {});
+    taskScheduled.set(id, at);
+    try {
+      sendNotification({
+        id,
+        title: task.title,
+        body: task.first_step ? `First step: ${task.first_step}` : "You asked to be reminded now.",
+        schedule: Schedule.at(new Date(at), false, true),
+      });
+    } catch {
+      taskScheduled.delete(id);
+    }
+  }
 }
 
 export function syncReminders(snap: LiveSnapshot) {

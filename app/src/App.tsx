@@ -12,9 +12,11 @@ import { Onboarding } from "./components/Onboarding";
 import { Icon } from "./components/Icon";
 import { Overlay } from "./overlay/Overlay";
 import { IS_MOBILE } from "./platform";
-import { initReminders, syncReminders } from "./mobile/reminders";
+import { initReminders, syncReminders, syncTaskReminders } from "./mobile/reminders";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { startUpdateChecks } from "./update";
+import { PickToday } from "./components/PickToday";
+import { localDate } from "./taskTime";
 import "./App.css";
 
 type Tab = "panel" | "tasks" | "log" | "settings";
@@ -43,6 +45,8 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<LiveSnapshot | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  // Bumped when tasks change outside the Tasks view, so it reloads.
+  const [taskVersion, setTaskVersion] = useState(0);
 
   const setActiveTab = (tab: Tab) => {
     setActiveTabState(tab);
@@ -55,6 +59,7 @@ export default function App() {
   const lastMinuteRef = useRef<number>(-1);
   const takenRef = useRef<number | null>(null);
   const cheerRef = useRef(-1);
+  const taskSyncRef = useRef(0);
 
   useEffect(() => {
     if (IS_MOBILE) initReminders();
@@ -72,7 +77,10 @@ export default function App() {
     const unlisten = listen<LiveSnapshot>("tick", (event) => {
       const snap = event.payload;
       setSnapshot(snap);
-      if (IS_MOBILE) syncReminders(snap);
+      if (IS_MOBILE) {
+        syncReminders(snap);
+        if (++taskSyncRef.current % 10 === 1) syncTaskReminders();
+      }
 
       const now = new Date();
       const currentMinute = now.getHours() * 60 + now.getMinutes();
@@ -193,7 +201,7 @@ export default function App() {
               nowMinute={nowMinute}
             />
           )}
-          {activeTab === "tasks" && <TasksView settings={settings} />}
+          {activeTab === "tasks" && <TasksView key={taskVersion} settings={settings} />}
           {activeTab === "log" && <LogView />}
           {activeTab === "settings" && (
             <SettingsView settings={settings} onSettingsUpdated={setSettings} />
@@ -221,6 +229,15 @@ export default function App() {
       <CommandPalette onNavigate={(tab) => setActiveTab(tab as Tab)} />
       {settings && !settings.onboarded && (
         <Onboarding settings={settings} onComplete={setSettings} />
+      )}
+      {settings && settings.onboarded && settings.last_pick_date !== localDate() && !breakRunning && (
+        <PickToday
+          settings={settings}
+          onDone={(s) => {
+            setSettings(s);
+            setTaskVersion((v) => v + 1);
+          }}
+        />
       )}
     </div>
   );

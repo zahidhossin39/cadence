@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Settings } from "../types";
+import { Settings, Task } from "../types";
 import { chime } from "../sound";
 import { Ring } from "../components/Ring";
 import { Icon } from "../components/Icon";
@@ -51,6 +51,72 @@ function clock(total: number) {
   const m = Math.floor(total / 60);
   const s = total % 60;
   return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+const NUDGE_WHEN: { key: string; label: string; said: string }[] = [
+  { key: "soon", label: "Right after", said: "right after this break" },
+  { key: "tonight", label: "Tonight", said: "tonight at 8" },
+  { key: "tomorrow", label: "Tomorrow", said: "tomorrow at 9" },
+];
+
+/*
+  Break-time nudge: the break already has the user's attention, so it asks
+  one question about one task. A task with a first step shows the step
+  instead, since that's the thing to actually do next.
+*/
+function Nudge() {
+  const [task, setTask] = useState<Task | null>(null);
+  const [answer, setAnswer] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isPreview) {
+      setTask({ id: "preview", title: "Pay internet bill", first_step: null } as Task);
+      return;
+    }
+    invoke<Task | null>("get_nudge_task").then(setTask).catch(() => {});
+  }, []);
+
+  if (!task) return null;
+
+  const choose = (key: string, said: string) => {
+    setAnswer(`Got it. I'll remind you ${said}.`);
+    if (!isPreview) invoke("set_task_when", { id: task.id, when: key }).catch(() => {});
+  };
+  const doneAlready = () => {
+    setAnswer("Nice. Marked done.");
+    if (!isPreview) invoke("complete_task", { id: task.id }).catch(() => {});
+  };
+
+  return (
+    <div className="ov__nudge" role="group" aria-label="Task check-in">
+      <span className="ov__nudge-label">While you rest</span>
+      {answer ? (
+        <p className="ov__nudge-q">{answer}</p>
+      ) : (
+        <>
+          <p className="ov__nudge-q">
+            {task.first_step ? (
+              <>
+                Next step for “{task.title}”: <strong>{task.first_step}</strong>. When will you do it?
+              </>
+            ) : (
+              <>When will you do “{task.title}”?</>
+            )}
+          </p>
+          <div className="ov__nudge-chips">
+            {NUDGE_WHEN.map((w) => (
+              <button key={w.key} type="button" className="ov__nudge-chip" onClick={() => choose(w.key, w.said)}>
+                {w.label}
+              </button>
+            ))}
+            <button type="button" className="ov__nudge-chip ov__nudge-chip--done" onClick={doneAlready}>
+              Already done
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 // embedded: drawn inside the main window (Android) instead of in its own
@@ -273,6 +339,8 @@ export function Overlay({ embedded = false }: { embedded?: boolean } = {}) {
             </div>
           </Ring>
         </div>
+
+        {stage === "active" && <Nudge />}
 
         <div className="ov__foot">
           <button

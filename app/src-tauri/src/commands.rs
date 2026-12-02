@@ -12,7 +12,7 @@ use crate::engine::{
 use crate::focus::FocusSession;
 use crate::overlay;
 use crate::store::{DayState, Settings};
-use crate::tasks::{activate_task, Task};
+use crate::tasks::{self, activate_task, Task};
 
 #[tauri::command]
 pub fn get_snapshot(state: State<'_, SharedEngineState>) -> Result<LiveSnapshot, String> {
@@ -335,13 +335,119 @@ pub fn list_tasks(state: State<'_, SharedEngineState>) -> Result<Vec<Task>, Stri
     Ok(s.tasks.clone())
 }
 
+fn clean_tag(tag: Option<String>) -> Option<String> {
+    tag.map(|t| t.trim().trim_start_matches('#').to_lowercase())
+        .filter(|t| !t.is_empty())
+        .map(|t| t.chars().take(16).collect())
+}
+
+/// `when` is a choice like "lunch" or "tomorrow" (see tasks::resolve_when).
 #[tauri::command]
-pub fn add_task(title: String, state: State<'_, SharedEngineState>) -> Result<Task, String> {
+pub fn add_task(
+    title: String,
+    tag: Option<String>,
+    when: Option<String>,
+    state: State<'_, SharedEngineState>,
+) -> Result<Task, String> {
     let mut s = state.lock().unwrap();
-    let task = Task::new(title);
+    let mut task = Task::new(title);
+    task.tag = clean_tag(tag);
+    if let Some(w) = when {
+        tasks::set_when(&mut task, &w)?;
+    }
     s.tasks.push(task.clone());
     s.storage.save_tasks(&s.tasks);
     Ok(task)
+}
+
+/// Runs `f` on one task, saves, and returns the updated task.
+fn edit_task(
+    state: &State<'_, SharedEngineState>,
+    id: &str,
+    f: impl FnOnce(&mut Task) -> Result<(), String>,
+) -> Result<Task, String> {
+    let mut s = state.lock().unwrap();
+    let task = s.tasks.iter_mut().find(|t| t.id == id).ok_or_else(|| "Task not found".to_string())?;
+    f(task)?;
+    let res = task.clone();
+    s.storage.save_tasks(&s.tasks);
+    Ok(res)
+}
+
+#[tauri::command]
+pub fn set_task_when(id: String, when: String, state: State<'_, SharedEngineState>) -> Result<Task, String> {
+    edit_task(&state, &id, |t| tasks::set_when(t, &when))
+}
+
+#[tauri::command]
+pub fn set_task_tag(id: String, tag: Option<String>, state: State<'_, SharedEngineState>) -> Result<Task, String> {
+    edit_task(&state, &id, |t| {
+        t.tag = clean_tag(tag);
+        t.touch();
+        Ok(())
+    })
+}
+
+#[tauri::command]
+pub fn set_task_step(id: String, step: Option<String>, state: State<'_, SharedEngineState>) -> Result<Task, String> {
+    edit_task(&state, &id, |t| {
+        t.first_step = step.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        t.touch();
+        Ok(())
+    })
+}
+
+/// Finish the current tiny step and (optionally) set the next one.
+#[tauri::command]
+pub fn complete_step(id: String, next: Option<String>, state: State<'_, SharedEngineState>) -> Result<Task, String> {
+    edit_task(&state, &id, |t| {
+        t.steps_done += 1;
+        t.first_step = next.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        t.touch();
+        Ok(())
+    })
+}
+
+#[tauri::command]
+pub fn archive_task(id: String, state: State<'_, SharedEngineState>) -> Result<Task, String> {
+    edit_task(&state, &id, |t| {
+        t.archived = true;
+        t.active = false;
+        Ok(())
+    })
+}
+
+/// The task the break screen asks "when will you do this?" about.
+#[tauri::command]
+pub fn get_nudge_task(state: State<'_, SharedEngineState>) -> Result<Option<Task>, String> {
+    let mut s = state.lock().unwrap();
+    let picked = tasks::pick_nudge(&mut s.tasks);
+    if picked.is_some() {
+        s.storage.save_tasks(&s.tasks);
+    }
+    Ok(picked)
+}
+
+/// Morning pick: these become today's active tasks (up to the cap) and the
+/// rest step back to Later. Passing the current active ones just records
+/// that today's pick is done.
+#[tauri::command]
+pub fn pick_today(ids: Vec<String>, state: State<'_, SharedEngineState>) -> Result<Settings, String> {
+    let mut s = state.lock().unwrap();
+    let cap = s.settings.wip_limit as usize;
+    let chosen: Vec<String> = ids.into_iter().take(cap).collect();
+    for t in s.tasks.iter_mut().filter(|t| t.is_open()) {
+        let pick = chosen.contains(&t.id);
+        if pick && !t.active {
+            t.touch();
+        }
+        t.active = pick;
+    }
+    s.settings.last_pick_date = chrono::Local::now().format("%Y-%m-%d").to_string();
+    s.storage.save_tasks(&s.tasks);
+    let settings = s.settings.clone();
+    s.storage.save_settings(&settings);
+    Ok(settings)
 }
 
 #[tauri::command]
@@ -365,7 +471,7 @@ pub fn complete_task(id: String, state: State<'_, SharedEngineState>) -> Result<
     target.done = true;
     target.done_at = Some(Utc::now().to_rfc3339());
     target.active = false;
-    target.touched = Utc::now().to_rfc3339();
+    target.touch();
     let res = target.clone();
     s.storage.save_tasks(&s.tasks);
     Ok(res)

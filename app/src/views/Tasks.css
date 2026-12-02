@@ -127,8 +127,9 @@
 
 .task {
   display: flex;
-  align-items: center;
-  gap: var(--sp-4);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-2);
   min-height: 56px;
   padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
   border-radius: var(--shape-lg);
@@ -206,3 +207,211 @@
 }
 
 .task-add__input:focus-visible { outline: none; }
+
+/* ---- 0.1.1: tags, reminders, steps, fade check-in ------------------ */
+.task-add-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.task-add__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-3);
+  animation: rise var(--dur-medium) var(--ease-decelerate);
+}
+
+.chip-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.chip-pick__label {
+  min-width: 56px;
+}
+
+.pick-chip {
+  height: 32px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--shape-full);
+  border: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pick-chip[aria-pressed="true"] {
+  background: var(--md-secondary-container);
+  border-color: var(--md-primary);
+  color: var(--md-on-secondary-container);
+}
+
+.task__main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.task__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-1) 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.task__body:disabled {
+  cursor: default;
+}
+
+.task__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+}
+
+.task__tag {
+  padding: 1px 8px;
+  border-radius: var(--shape-full);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.task__when {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--md-primary);
+}
+
+.task__step {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: 40px;
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);
+  border-radius: var(--shape-md);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.task__step-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.task__step-done {
+  flex: none;
+  color: var(--md-on-primary-container);
+}
+
+.task.is-editing {
+  background: var(--md-surface-container-high);
+}
+
+.task-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-left: 40px;
+  padding: var(--sp-2) 0 var(--sp-2);
+}
+
+.task-editor__row {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.task-editor__input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--shape-md);
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+}
+
+.task-editor__input:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 0;
+}
+
+.task-editor__clear {
+  align-self: flex-start;
+}
+
+.fade-check {
+  padding: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+}
+
+.fade-check__head {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: flex-start;
+}
+
+.fade-check__head .muted {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.fade-check__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.fade-check__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.fade-check__title {
+  flex: 1;
+  min-width: 160px;
+}
+
+.fade-check__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+}
+
+.fade-check .btn--text {
+  color: inherit;
+}
+
+/* Touch screens have no hover, so row actions stay visible there. */
+@media (hover: none) {
+  .task__actions { opacity: 1; }
+}
+
+@media (max-width: 600px) {
+  .task__step,
+  .task-editor { margin-left: 0; }
+  .chip-pick__label { min-width: 100%; }
+}
