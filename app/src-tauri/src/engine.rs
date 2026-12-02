@@ -228,7 +228,7 @@ pub fn start_engine(
 
             let mut state_guard = state.lock().unwrap();
             let st = &mut *state_guard;
-            let today = Utc::now().format("%Y-%m-%d").to_string();
+            let today = crate::store::local_today();
 
             if st.day_state.date != today {
                 let prev_date = st.day_state.date.clone();

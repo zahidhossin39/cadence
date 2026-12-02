@@ -233,7 +233,7 @@ pub fn pick_nudge(tasks: &mut [Task]) -> Option<Task> {
 /// today has none yet). Same rule as the Today screen.
 pub fn streak(days: &std::collections::HashMap<String, crate::store::DayState>, today: &crate::store::DayState) -> u32 {
     let taken = |d: &crate::store::DayState| d.eye_breaks_taken + d.move_breaks_taken;
-    let mut day = Utc::now().date_naive();
+    let mut day = Local::now().date_naive();
     let today_count = taken(today);
     if today_count == 0 {
         day -= Duration::days(1);

@@ -443,7 +443,7 @@ pub fn pick_today(ids: Vec<String>, state: State<'_, SharedEngineState>) -> Resu
         }
         t.active = pick;
     }
-    s.settings.last_pick_date = chrono::Local::now().format("%Y-%m-%d").to_string();
+    s.settings.last_pick_date = crate::store::local_today();
     s.storage.save_tasks(&s.tasks);
     let settings = s.settings.clone();
     s.storage.save_settings(&settings);

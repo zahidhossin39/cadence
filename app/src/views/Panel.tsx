@@ -5,6 +5,7 @@ import { StripChart, Sample } from "../components/StripChart";
 import { Ring } from "../components/Ring";
 import { Icon } from "../components/Icon";
 import { DayState, LiveSnapshot, Settings } from "../types";
+import { localDate } from "../taskTime";
 import "./Panel.css";
 
 type PanelViewProps = {
@@ -76,16 +77,16 @@ function phaseCopy(phase: string): { chip: string | null; text: string } {
    build up and don't want to lose. */
 function streakDays(history: DayState[], takenToday: number): number {
   const byDate = new Map(history.map((d) => [d.date, d.eye_breaks_taken + d.move_breaks_taken]));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDate();
   byDate.set(today, Math.max(byDate.get(today) ?? 0, takenToday));
   let count = 0;
   const d = new Date();
-  if ((byDate.get(today) ?? 0) === 0) d.setUTCDate(d.getUTCDate() - 1);
+  if ((byDate.get(today) ?? 0) === 0) d.setDate(d.getDate() - 1);
   for (let i = 0; i < 365; i++) {
-    const key = d.toISOString().slice(0, 10);
+    const key = localDate(d);
     if ((byDate.get(key) ?? 0) > 0) count++;
     else break;
-    d.setUTCDate(d.getUTCDate() - 1);
+    d.setDate(d.getDate() - 1);
   }
   return count;
 }

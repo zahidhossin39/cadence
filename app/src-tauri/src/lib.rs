@@ -1,4 +1,3 @@
-use chrono::Utc;
 #[cfg(desktop)]
 use chrono::Local;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -84,7 +83,7 @@ pub fn run() {
             let settings = storage.load_settings();
             let state_data = storage.load_state();
             let tasks = storage.load_tasks();
-            let today = Utc::now().format("%Y-%m-%d").to_string();
+            let today = crate::store::local_today();
             let day_state = state_data
                 .days
                 .get(&today)

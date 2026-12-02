@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Icon } from "../components/Icon";
 import { DayState, FocusSession } from "../types";
+import { localDate } from "../taskTime";
 import "./Log.css";
 
 function hm(seconds: number): string {
@@ -12,7 +13,7 @@ function hm(seconds: number): string {
 }
 
 function niceDate(key: string): string {
-  const d = new Date(`${key}T12:00:00Z`);
+  const d = new Date(`${key}T12:00:00`);
   if (Number.isNaN(d.getTime())) return key;
   return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
@@ -43,16 +44,15 @@ export function LogView() {
   const focusSecs = history.reduce((a, d) => a + d.focus_secs, 0);
   const activeDays = history.filter((d) => d.eye_breaks_taken + d.move_breaks_taken > 0).length;
 
-  // Day keys are minted UTC-side by the engine, so the grid is built in UTC
-  // too, or cells slide by one for most of the day east of Greenwich.
+  // Day keys are the local calendar date (engine and here must agree).
   // Grid ends on today and starts on a Monday so columns line up as weeks.
   const today = new Date();
-  const todayIdx = (today.getUTCDay() + 6) % 7; // Monday = 0
+  const todayIdx = (today.getDay() + 6) % 7; // Monday = 0
   const cellCount = 21 + todayIdx + 1;
   const cells = Array.from({ length: cellCount }, (_, i) => {
     const d = new Date();
-    d.setUTCDate(d.getUTCDate() - (cellCount - 1 - i));
-    return d.toISOString().slice(0, 10);
+    d.setDate(d.getDate() - (cellCount - 1 - i));
+    return localDate(d);
   });
 
   const sorted = [...history].sort((a, b) => b.date.localeCompare(a.date));

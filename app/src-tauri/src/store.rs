@@ -6,6 +6,12 @@ use std::path::PathBuf;
 use crate::focus::FocusSession;
 use crate::tasks::Task;
 
+/// The user's calendar day (YYYY-MM-DD). Days roll over at local midnight,
+/// not UTC midnight: in UTC+6 a UTC key flips at 6 AM.
+pub fn local_today() -> String {
+    chrono::Local::now().format("%Y-%m-%d").to_string()
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Settings {
     pub eye_interval_secs: u64,
