@@ -7,12 +7,17 @@ import android.graphics.drawable.LayerDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.KeyEvent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
+  // Back must not close the activity: Tauri ends the whole process when it
+  // closes, and that would take the break service with it (the timers would
+  // start over). Back sends Breather to the background instead, like Home.
+  // The page is a single screen, so there is no WebView history to go back in.
   override fun onCreate(savedInstanceState: Bundle?) {
     // Dark bars with light icons, to sit on the app's dark surface.
     enableEdgeToEdge(
@@ -44,6 +49,23 @@ class MainActivity : TauriActivity() {
       WindowInsetsCompat.CONSUMED
     }
     noteWidgetAction(intent)
+  }
+
+  // Taken here, before Tauri's own back handler (AppPlugin), which would
+  // otherwise close the activity.
+  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+      if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) moveTaskToBack(true)
+      return true
+    }
+    return super.dispatchKeyEvent(event)
+  }
+
+  // Gesture navigation on newer Android can skip the key event and go
+  // straight to the back dispatcher; send that to the background too.
+  @Deprecated("Deprecated in Java")
+  override fun onBackPressed() {
+    moveTaskToBack(true)
   }
 
   // singleTask: a widget tap while the app is open arrives here.

@@ -6,6 +6,7 @@ import { checkNow, installUpdate, useUpdate } from "../update";
 import { Toggle } from "../components/Toggle";
 import { Field } from "../components/Field";
 import { Icon } from "../components/Icon";
+import { BreakStyle, BreakStylePicker } from "../components/BreakStylePicker";
 import { Settings } from "../types";
 import "./Settings.css";
 
@@ -82,6 +83,90 @@ function UpdateRow() {
         </button>
       )}
     </div>
+  );
+}
+
+/** One Android permission: what it's for, whether it's on, and a way to turn it on. */
+function PermissionRow({ title, text, granted, onOpen }: { title: string; text: string; granted: boolean; onOpen: () => void }) {
+  return (
+    <div className="setting-row is-static">
+      <div className="setting-row__text">
+        <span className="title-s">{title}</span>
+        <span className="body-s muted">{text}</span>
+      </div>
+      {granted ? (
+        <span className="chip chip--tonal perm__ok">
+          <Icon name="check" size={16} /> On
+        </span>
+      ) : (
+        <button type="button" className="btn btn--tonal state" onClick={onOpen}>
+          Allow
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Phone: gentle or firm breaks, and the permissions firm breaks need. */
+function PhoneBreaks({ style, onStyle }: { style: BreakStyle; onStyle: (s: BreakStyle) => void }) {
+  const [perm, setPerm] = useState({ overlay: false, usage: false });
+  useEffect(() => {
+    const load = () => invoke<{ overlay: boolean; usage: boolean }>("phone_permissions").then(setPerm).catch(() => {});
+    load();
+    // Coming back from Android's settings screen.
+    const onShow = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", onShow);
+    return () => document.removeEventListener("visibilitychange", onShow);
+  }, []);
+  const open = (what: string) => invoke("phone_open", { what }).catch(() => {});
+
+  return (
+    <>
+      <BreakStylePicker
+        value={style}
+        onChange={(s) => {
+          onStyle(s);
+          if (s === "firm" && !perm.overlay) open("overlay");
+        }}
+      />
+      {style === "firm" && (
+        <>
+          <PermissionRow
+            title="Display over other apps"
+            text="Needed for the edge glow and the rest screen. Without it, breaks fall back to notifications."
+            granted={perm.overlay}
+            onOpen={() => open("overlay")}
+          />
+          <PermissionRow
+            title="Pause during games"
+            text="Usage access lets Breather see when a game is in front and wait until you're done. Without it, it waits while the phone is sideways."
+            granted={perm.usage}
+            onOpen={() => open("usage")}
+          />
+          <div className="setting-row is-static">
+            <div className="setting-row__text">
+              <span className="title-s">Try it</span>
+              <span className="body-s muted">A short glow, then the rest screen. Doesn't count toward your day.</span>
+            </div>
+            <button type="button" className="btn btn--tonal state" disabled={!perm.overlay} onClick={() => open("preview")}>
+              Try a firm break
+            </button>
+          </div>
+        </>
+      )}
+      <div className="setting-row is-static">
+        <div className="setting-row__text">
+          <span className="title-s">Breaks stopped arriving?</span>
+          <span className="body-s muted">
+            Some phones (Xiaomi, Samsung) stop background apps to save battery. Set Breather's battery use to "No
+            restrictions" and, on Xiaomi, turn on Autostart.
+          </span>
+        </div>
+        <button type="button" className="btn btn--text state" onClick={() => open("battery")}>
+          App settings
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -194,6 +279,15 @@ export function SettingsView({ settings, onSettingsUpdated }: SettingsViewProps)
           onChange={(v) => setValue("daily_break_goal", v)} />
       </Section>
 
+      {IS_MOBILE && (
+        <Section icon="eye" title="How breaks reach you" subtitle="Breather counts the time your screen is on and unlocked.">
+          <PhoneBreaks
+            style={local.break_style === "firm" ? "firm" : "gentle"}
+            onStyle={(s) => setValue("break_style", s)}
+          />
+        </Section>
+      )}
+
       <Section icon="bell" title="Gentle interruptions" subtitle={IS_MOBILE ? "How breaks sound." : "How breaks find the right moment."}>
         {!IS_MOBILE && (<>
 <Toggle id="adaptive_fatigue" label="Adapt to tiredness" checked={local.adaptive_fatigue}
@@ -237,11 +331,19 @@ export function SettingsView({ settings, onSettingsUpdated }: SettingsViewProps)
         <Field id="skip_budget" label="Free skips per day" value={local.skip_budget_per_day} unit="skips" step={1} min={0}
           helpText="After these, you can still get out, but you'll need to hold the button for three seconds."
           onChange={(v) => setValue("skip_budget_per_day", v)} />
-        {!IS_MOBILE && (<>
-<Field id="idle_reset" label="Away counts as a break after" value={toMin(local.idle_reset_secs)} unit="min" step={1} min={1}
-          helpText="Step away this long and both timers reset. You get credit for it."
+        <Field id="idle_reset" label={IS_MOBILE ? "Screen off counts as rest after" : "Away counts as a break after"}
+          value={toMin(local.idle_reset_secs)} unit="min" step={1} min={1}
+          helpText={IS_MOBILE ? "Lock the phone this long and both timers start over." : "Step away this long and both timers reset. You get credit for it."}
           onChange={(m) => setMins("idle_reset_secs", m)} />
-</>)}
+      </Section>
+
+      <Section icon="drop" title="Water" subtitle="A simple count, with a nudge if the day gets dry.">
+        <Field id="water_goal" label="Glasses a day" value={local.water_goal} unit="glasses" step={1} min={0}
+          helpText="About 8 glasses (2 litres) suits most people. Set 0 to hide water."
+          onChange={(v) => setValue("water_goal", v)} />
+        <Toggle id="water_reminders" label="Water reminders" checked={local.water_reminders}
+          helpText="Between 9 am and 9 pm, only if you're behind and haven't logged a glass in 90 minutes."
+          onChange={(v) => setValue("water_reminders", v)} />
       </Section>
 
       <Section icon="tasks" title="Tasks" subtitle="Keep the list short and kind.">

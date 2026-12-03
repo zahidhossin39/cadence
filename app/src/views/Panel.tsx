@@ -40,7 +40,7 @@ function greeting(): string {
 
 const ESCALATING = ["due", "waiting_for_seam", "glow", "banner", "dim"];
 
-function phaseCopy(phase: string): { chip: string | null; text: string } {
+function phaseCopy(phase: string, firm = false): { chip: string | null; text: string } {
   switch (phase) {
     case "due":
     case "waiting_for_seam":
@@ -66,7 +66,9 @@ function phaseCopy(phase: string): { chip: string | null; text: string } {
       return {
         chip: null,
         text: IS_MOBILE
-          ? "Counting down. You'll get a notification when it's time."
+          ? firm
+            ? "Counting screen time. The edges glow first, then a short rest screen."
+            : "Counting down. You'll get a notification when it's time."
           : "Counting while you work. It pauses on its own when you step away.",
       };
   }
@@ -116,7 +118,7 @@ export function PanelView({ snapshot, settings, samples, nowMinute }: PanelViewP
   const nextInterval = isEyeNext ? eyeInterval : moveInterval;
   const nextPhase = isEyeNext ? eyesPhase : movePhase;
   const nextColor = isEyeNext ? "var(--md-primary)" : "var(--md-tertiary)";
-  const copy = phaseCopy(nextPhase);
+  const copy = phaseCopy(nextPhase, settings?.break_style === "firm");
   const isUrgent = ESCALATING.includes(nextPhase) || nextPhase === "active";
 
   const focusSession = snapshot?.focus_session ?? null;
@@ -128,6 +130,16 @@ export function PanelView({ snapshot, settings, samples, nowMinute }: PanelViewP
   const focusSecs = day?.focus_secs ?? 0;
   const battery = Math.round(snapshot?.battery ?? 100);
   const fatigue = snapshot?.fatigue;
+
+  // Water: shown at once on tap, then confirmed by the next tick.
+  const waterGoal = settings?.water_goal ?? 8;
+  const [waterLocal, setWaterLocal] = useState<number | null>(null);
+  const water = waterLocal ?? day?.water ?? 0;
+  useEffect(() => setWaterLocal(null), [day?.water]);
+  const addWater = (delta: number) => {
+    setWaterLocal(Math.max(0, water + delta));
+    invoke<number>("add_water", { delta }).then(setWaterLocal).catch(() => setWaterLocal(null));
+  };
 
   const [history, setHistory] = useState<DayState[]>([]);
   const [lastSession, setLastSession] = useState<{ ran: number; suggested: number } | null>(null);
@@ -358,6 +370,8 @@ export function PanelView({ snapshot, settings, samples, nowMinute }: PanelViewP
             )}
           </div>
         </article>
+
+        {waterGoal > 0 && <WaterCard count={water} goal={waterGoal} onAdd={addWater} />}
       </section>
 
       {/* The rhythm wave is built from keyboard and mouse activity, which a phone does not expose. */}
@@ -367,6 +381,47 @@ export function PanelView({ snapshot, settings, samples, nowMinute }: PanelViewP
       </section>
       )}
     </div>
+  );
+}
+
+/* A row of glasses, filled up to today's count. Tap + to log one; tap the
+   last full glass to take it back. */
+function WaterCard({ count, goal, onAdd }: { count: number; goal: number; onAdd: (delta: number) => void }) {
+  const slots = Math.max(goal, count);
+  const left = Math.max(0, goal - count);
+  return (
+    <article className="card water rise">
+      <div className="water__head">
+        <span className="water__icon">
+          <Icon name="drop" size={20} />
+        </span>
+        <div className="stat__body">
+          <span className="label-l">Water</span>
+          <span className="body-m muted">
+            <span className="num">{count}</span> of <span className="num">{goal}</span> glasses
+            {left === 0 ? " · goal reached" : ""}
+          </span>
+        </div>
+        <button type="button" className="btn btn--tonal btn--icon-lead state water__add" onClick={() => onAdd(1)}>
+          <Icon name="plus" size={18} /> Glass
+        </button>
+      </div>
+      <div className="water__glasses" aria-hidden="true">
+        {Array.from({ length: slots }).map((_, i) => {
+          const full = i < count;
+          const isLast = i === count - 1;
+          return (
+            <button
+              key={i}
+              type="button"
+              tabIndex={-1}
+              className={`water__glass ${full ? "is-full" : ""}`}
+              onClick={() => (isLast ? onAdd(-1) : !full ? onAdd(1) : undefined)}
+            />
+          );
+        })}
+      </div>
+    </article>
   );
 }
 

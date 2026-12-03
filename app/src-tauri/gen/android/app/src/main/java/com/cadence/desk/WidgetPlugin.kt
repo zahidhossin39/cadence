@@ -38,15 +38,16 @@ class WidgetPlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve()
   }
 
-  /** Task ids ticked on the widget since the last call. */
+  /** Task ids ticked, and glasses of water logged, on the widget since the last call. */
   @Command
   fun takeDone(invoke: Invoke) {
     val p = prefs()
     val done = p.getStringSet(TodayWidget.KEY_DONE, emptySet()) ?: emptySet()
-    p.edit().remove(TodayWidget.KEY_DONE).apply()
+    val water = p.getInt(TodayWidget.KEY_WATER_ADDS, 0)
+    p.edit().remove(TodayWidget.KEY_DONE).remove(TodayWidget.KEY_WATER_ADDS).commit()
     val arr = JSONArray()
     for (id in done) arr.put(id)
-    invoke.resolve(JSObject().put("ids", arr))
+    invoke.resolve(JSObject().put("ids", arr).put("water", water))
   }
 
   /** What the widget opened the app for ("add"), cleared once read. */

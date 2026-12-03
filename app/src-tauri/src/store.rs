@@ -50,6 +50,24 @@ pub struct Settings {
     /// Local date (YYYY-MM-DD) of the last "pick today's 3", so it's asked once a day.
     #[serde(default)]
     pub last_pick_date: String,
+    /// Phone only. "gentle": a notification when a break is due. "firm": the
+    /// screen glows at the edges, then a rest screen covers it for the eye rest.
+    #[serde(default = "default_break_style")]
+    pub break_style: String,
+    /// Glasses of water a day; 0 turns water tracking off.
+    #[serde(default = "default_water_goal")]
+    pub water_goal: u32,
+    /// Nudge when behind on water (daytime only).
+    #[serde(default = "yes")]
+    pub water_reminders: bool,
+}
+
+fn default_break_style() -> String {
+    "gentle".to_string()
+}
+
+fn default_water_goal() -> u32 {
+    8
 }
 
 fn default_view() -> String {
@@ -97,6 +115,9 @@ impl Default for Settings {
             daily_break_goal: default_goal(),
             check_updates: true,
             last_pick_date: String::new(),
+            break_style: default_break_style(),
+            water_goal: default_water_goal(),
+            water_reminders: true,
         }
     }
 }
@@ -117,6 +138,12 @@ pub struct DayState {
     pub fatigue_avg: f32,
     #[serde(default)]
     pub fatigue_samples: u32,
+    /// Glasses of water logged today.
+    #[serde(default)]
+    pub water: u32,
+    /// When the last glass was logged (RFC 3339), for the water nudge.
+    #[serde(default)]
+    pub water_last: Option<String>,
 }
 
 impl DayState {
@@ -134,6 +161,8 @@ impl DayState {
             battery: 100.0,
             fatigue_avg: 0.0,
             fatigue_samples: 0,
+            water: 0,
+            water_last: None,
         }
     }
 

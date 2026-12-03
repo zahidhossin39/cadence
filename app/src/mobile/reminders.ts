@@ -26,6 +26,7 @@ const CHANNELS = {
 type Key = keyof typeof CHANNELS;
 
 let allowed = false;
+let handedOver = false;
 const scheduledAt: Partial<Record<Key, number>> = {};
 
 export async function initReminders() {
@@ -96,6 +97,17 @@ export async function syncTaskReminders() {
 
 export function syncReminders(snap: LiveSnapshot) {
   if (!allowed) return;
+  // The break service counts real screen time and sends these itself.
+  if (snap.service) {
+    clear("eyes");
+    clear("move");
+    // Alarms scheduled by an earlier run, before the service took over.
+    if (!handedOver) {
+      handedOver = true;
+      cancel([CHANNELS.eyes.id, CHANNELS.move.id]).catch(() => {});
+    }
+    return;
+  }
   const now = Date.now();
   const pairs: [Key, LiveSnapshot["eyes_channel"]][] = [
     ["eyes", snap.eyes_channel],

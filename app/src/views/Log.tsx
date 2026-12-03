@@ -148,6 +148,12 @@ export function LogView() {
                     <Icon name="focus" size={14} />
                     <span className="num">{hm(d.focus_secs)}</span>
                   </span>
+                  {(d.water ?? 0) > 0 && (
+                    <span className="pill" data-tone="water">
+                      <Icon name="drop" size={14} />
+                      <span className="num">{d.water}</span>
+                    </span>
+                  )}
                 </span>
                 <span className="body-s muted day__meta num">
                   Longest sit {hm(d.longest_sit_secs)} · Energy {Math.round(d.battery)}%

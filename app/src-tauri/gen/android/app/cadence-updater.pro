@@ -8,3 +8,9 @@
 -keep class com.cadence.desk.WidgetData { *; }
 -keep class com.cadence.desk.TodayWidget { *; }
 -keep class com.cadence.desk.TodayWidgetService { *; }
+-keep class com.cadence.desk.BreakPlugin { *; }
+-keep class com.cadence.desk.ConfigArgs { *; }
+-keep class com.cadence.desk.StatusArgs { *; }
+-keep class com.cadence.desk.OpenArgs { *; }
+-keep class com.cadence.desk.BreakService { *; }
+-keep class com.cadence.desk.BootReceiver { *; }

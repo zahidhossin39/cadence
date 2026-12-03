@@ -36,6 +36,7 @@ pub fn get_snapshot(state: State<'_, SharedEngineState>) -> Result<LiveSnapshot,
         battery: s.day_state.battery,
         day_state: s.day_state.clone(),
         focus_session: s.focus_tracker.current().cloned(),
+        service: crate::phone::service_running(),
     })
 }
 
@@ -163,6 +164,7 @@ pub fn skip_break(
         s.move_state = ChannelState::new(settings.move_interval_secs);
     }
     drop(s);
+    crate::phone::restart_timer(channel_name);
 
     overlay::hide_overlays(&app);
 
@@ -233,6 +235,7 @@ pub fn take_break_now_impl(app: &AppHandle, state: &SharedEngineState, channel: 
         ch.total_stage_secs = secs;
         ch.active_idle_secs_above_3 = 0;
         ch.active_total_secs = 0;
+        crate::phone::restart_timer(if is_eyes { "eyes" } else { "move" });
 
         BreakStagePayload {
             channel: if is_eyes { "eyes" } else { "move" },
@@ -273,6 +276,7 @@ pub fn postpone_break(channel: String, state: State<'_, SharedEngineState>) -> R
         s.move_state.stage = BreakStage::Counting;
         s.move_state.seconds_remaining = defer_secs;
     }
+    crate::phone::postpone(if is_eyes { "eyes" } else { "move" }, defer_secs);
     Ok(())
 }
 
@@ -539,4 +543,53 @@ pub async fn widget_take_action(app: tauri::AppHandle) -> String {
         let _ = app;
         String::new()
     }
+}
+
+/// Log a glass of water (+1) or take one back (-1). Returns today's count.
+#[tauri::command]
+pub fn add_water(delta: i32, state: State<'_, SharedEngineState>) -> Result<u32, String> {
+    let mut s = state.lock().unwrap();
+    let st = &mut *s;
+    st.day_state.water = (st.day_state.water as i32 + delta).clamp(0, 40) as u32;
+    if delta > 0 {
+        st.day_state.water_last = Some(chrono::Utc::now().to_rfc3339());
+    }
+    let mut data = st.storage.load_state();
+    data.days = st.days_history.clone();
+    data.days.insert(st.day_state.date.clone(), st.day_state.clone());
+    st.storage.save_state(&data);
+    Ok(st.day_state.water)
+}
+
+#[derive(serde::Serialize, Default)]
+pub struct PhonePermissions {
+    pub overlay: bool,
+    pub usage: bool,
+}
+
+/// Phone: whether firm breaks can draw over other apps, and whether games
+/// can be detected. Desktop: both false (not used). Async: plugin calls must
+/// not block Android's main thread.
+#[tauri::command]
+pub async fn phone_permissions(app: tauri::AppHandle) -> PhonePermissions {
+    #[cfg(target_os = "android")]
+    {
+        let p = crate::phone::permissions(&app);
+        PhonePermissions { overlay: p.overlay, usage: p.usage }
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        PhonePermissions::default()
+    }
+}
+
+/// Phone: "overlay" or "usage" opens that Android permission screen;
+/// "preview" shows a firm break right away so it can be tried out.
+#[tauri::command]
+pub async fn phone_open(what: String, app: tauri::AppHandle) {
+    #[cfg(target_os = "android")]
+    crate::phone::call(&app, "open", serde_json::json!({ "what": what }));
+    #[cfg(not(target_os = "android"))]
+    let _ = (what, app);
 }

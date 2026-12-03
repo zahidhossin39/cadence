@@ -33,6 +33,8 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<Wry> {
 #[derive(Deserialize)]
 struct Done {
     ids: Vec<String>,
+    #[serde(default)]
+    water: u32,
 }
 
 static LAST: Mutex<String> = Mutex::new(String::new());
@@ -41,10 +43,10 @@ pub fn sync(app: &AppHandle, state: &SharedEngineState) {
     let Some(native) = app.try_state::<Native>() else { return };
 
     // 1. Ticks from the widget.
-    let ids = native
+    let (ids, water) = native
         .0
         .run_mobile_plugin::<Done>("takeDone", json!({}))
-        .map(|d| d.ids)
+        .map(|d| (d.ids, d.water))
         .unwrap_or_default();
 
     // 2. Apply them and build the snapshot under the lock; call out after.
@@ -60,6 +62,15 @@ pub fn sync(app: &AppHandle, state: &SharedEngineState) {
             }
             s.storage.save_tasks(&s.tasks);
             let _ = app.emit("tasks-changed", ());
+        }
+
+        if water > 0 {
+            s.day_state.water += water;
+            s.day_state.water_last = Some(chrono::Utc::now().to_rfc3339());
+            let mut data = s.storage.load_state();
+            data.days = s.days_history.clone();
+            data.days.insert(s.day_state.date.clone(), s.day_state.clone());
+            s.storage.save_state(&data);
         }
 
         let breaks = s.day_state.eye_breaks_taken + s.day_state.move_breaks_taken;
@@ -109,6 +120,8 @@ pub fn sync(app: &AppHandle, state: &SharedEngineState) {
             "goal": s.settings.daily_break_goal,
             "streak": streak,
             "focusMins": s.day_state.focus_secs / 60,
+            "water": s.day_state.water,
+            "waterGoal": s.settings.water_goal,
             "nextLabel": label,
             "nextState": next_state,
             "nextAt": next_at,

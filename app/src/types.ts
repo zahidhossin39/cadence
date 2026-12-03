@@ -16,6 +16,8 @@ export type DayState = {
   active_secs: number;
   longest_sit_secs: number;
   battery: number;
+  water?: number;
+  water_last?: string | null;
 };
 
 export type ChannelSnapshot = {
@@ -50,6 +52,8 @@ export type LiveSnapshot = {
   battery: number;
   day_state: DayState;
   focus_session: FocusSession | null;
+  /** Phone: the break service is timing breaks and sending reminders. */
+  service?: boolean;
 };
 
 export type Task = {
@@ -98,4 +102,8 @@ export type Settings = {
   theme_accent: string;
   onboarded: boolean;
   daily_break_goal: number;
+  /** Phone: "gentle" (notification) or "firm" (edge glow, then a rest screen). */
+  break_style: string;
+  water_goal: number;
+  water_reminders: boolean;
 };

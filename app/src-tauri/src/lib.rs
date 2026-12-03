@@ -16,6 +16,7 @@ pub mod engine;
 pub mod fatigue;
 pub mod focus;
 pub mod overlay;
+pub mod phone;
 pub mod store;
 pub mod tasks;
 pub mod update;
@@ -67,7 +68,10 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build());
 
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(update::android_plugin()).plugin(widget::plugin());
+    let builder = builder
+        .plugin(update::android_plugin())
+        .plugin(widget::plugin())
+        .plugin(phone::plugin());
 
     builder
         .setup(|app| {
@@ -112,6 +116,7 @@ pub fn run() {
                     backspace_ratio: 0.0,
                     confident: false,
                 },
+                water_nudged_at: None,
             }));
 
             #[cfg(desktop)]
@@ -281,6 +286,9 @@ pub fn run() {
             commands::get_nudge_task,
             commands::pick_today,
             commands::widget_take_action,
+            commands::add_water,
+            commands::phone_permissions,
+            commands::phone_open,
             commands::set_vault_path,
             commands::pick_vault_folder,
             commands::get_day_history,

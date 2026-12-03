@@ -15,4 +15,5 @@
     <string name="widget_empty">Nothing on your list. Tap + to add one.</string>
     <string name="widget_add">Add a task</string>
     <string name="widget_mark_done">Mark done</string>
+    <string name="widget_water">Log a glass of water</string>
 </resources>

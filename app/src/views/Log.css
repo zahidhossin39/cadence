@@ -29,6 +29,7 @@
 [data-tone="primary"] { --tone: var(--md-primary); --tone-c: var(--md-primary-container); --on-tone-c: var(--md-on-primary-container); }
 [data-tone="tertiary"] { --tone: var(--md-tertiary); --tone-c: var(--md-tertiary-container); --on-tone-c: var(--md-on-tertiary-container); }
 [data-tone="focus"] { --tone: var(--md-focus); --tone-c: var(--md-focus-container); --on-tone-c: var(--md-on-focus-container); }
+[data-tone="water"] { --tone: #8fcaf0; --tone-c: color-mix(in srgb, #6fb7e8 18%, transparent); --on-tone-c: #b9def5; }
 
 .big-stat__icon {
   background: var(--tone-c);

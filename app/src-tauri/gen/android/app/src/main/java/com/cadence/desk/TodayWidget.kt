@@ -28,6 +28,9 @@ class TodayWidget : AppWidgetProvider() {
     const val KEY_DATA = "data"
     const val KEY_DONE = "done"
     const val KEY_ACTION = "action"
+    /** Glasses logged on the widget (or the water notification) not yet picked up by the app. */
+    const val KEY_WATER_ADDS = "water_adds"
+    const val ACTION_WATER = "com.cadence.desk.WIDGET_WATER"
     const val ACTION_DONE = "com.cadence.desk.WIDGET_TASK_DONE"
     const val ACTION_ADD = "com.cadence.desk.WIDGET_ADD_TASK"
     const val EXTRA_ID = "task_id"
@@ -60,11 +63,23 @@ class TodayWidget : AppWidgetProvider() {
       v.setTextViewText(R.id.ring_count, breaks.toString())
 
       val focus = d.optInt("focusMins", 0)
+      val waterGoal = d.optInt("waterGoal", 8)
+      val water = d.optInt("water", 0) +
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_WATER_ADDS, 0)
       val stats = buildString {
         append("$breaks of $goal breaks")
+        if (waterGoal > 0) append(" · $water/$waterGoal water")
         if (streak > 0) append(" · $streak-day streak")
-        if (focus > 0) append(" · ${duration(focus)} focus")
+        else if (focus > 0) append(" · ${duration(focus)} focus")
       }
+      v.setViewVisibility(R.id.water_button, if (waterGoal > 0) android.view.View.VISIBLE else android.view.View.GONE)
+      v.setOnClickPendingIntent(
+        R.id.water_button,
+        PendingIntent.getBroadcast(
+          context, 4, Intent(context, TodayWidget::class.java).setAction(ACTION_WATER),
+          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+      )
       v.setTextViewText(R.id.line_stats, stats)
 
       // Next break as a clock time, so it stays right between updates.
@@ -133,6 +148,23 @@ class TodayWidget : AppWidgetProvider() {
 
   override fun onReceive(context: Context, intent: Intent) {
     super.onReceive(context, intent)
+    if (intent.action == ACTION_WATER) {
+      // A glass from the widget or the water notification. The app adds it
+      // to today when it next runs (src/widget.rs).
+      val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      prefs.edit().putInt(KEY_WATER_ADDS, prefs.getInt(KEY_WATER_ADDS, 0) + 1).commit()
+      // The break service paces water nudges from this.
+      val bp = context.getSharedPreferences(BreakService.PREFS, Context.MODE_PRIVATE)
+      try {
+        val cfg = org.json.JSONObject(bp.getString(BreakService.KEY_CONFIG, "{}") ?: "{}")
+        cfg.put("waterLast", System.currentTimeMillis())
+        bp.edit().putString(BreakService.KEY_CONFIG, cfg.toString()).commit()
+      } catch (e: Exception) { }
+      (context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).cancel(7004)
+      refreshAll(context)
+      android.widget.Toast.makeText(context, "Glass logged", android.widget.Toast.LENGTH_SHORT).show()
+      return
+    }
     if (intent.action != ACTION_DONE) return
     val id = intent.getStringExtra(EXTRA_ID) ?: return
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

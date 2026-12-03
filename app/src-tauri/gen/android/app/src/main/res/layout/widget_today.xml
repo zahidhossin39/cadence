@@ -84,6 +84,16 @@
         </LinearLayout>
 
         <ImageView
+            android:id="@+id/water_button"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/widget_water_bg"
+            android:contentDescription="@string/widget_water"
+            android:padding="9dp"
+            android:src="@drawable/widget_drop" />
+
+        <ImageView
             android:id="@+id/add_button"
             android:layout_width="40dp"
             android:layout_height="40dp"

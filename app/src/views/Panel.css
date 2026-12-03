@@ -354,3 +354,58 @@
   .focus__toggle { width: 100%; margin-top: var(--sp-2); grid-column: auto; grid-row: auto; }
   .today__chart { padding: var(--sp-4); }
 }
+
+/* ---- Water ------------------------------------------------------------ */
+.water {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--shape-lg);
+}
+
+.water__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+
+.water__head .stat__body { flex: 1; }
+
+.water__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--shape-lg);
+  background: color-mix(in srgb, #6fb7e8 18%, transparent);
+  color: #8fcaf0;
+}
+
+.water__glasses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.water__glass {
+  width: 22px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--md-outline-variant);
+  border-radius: 4px 4px 8px 8px;
+  background: transparent;
+  transition: background-color var(--dur-short) var(--ease-standard), border-color var(--dur-short) var(--ease-standard);
+}
+
+.water__glass.is-full {
+  border-color: #8fcaf0;
+  background: linear-gradient(to top, #6fb7e8 70%, transparent 70%);
+}
+
+@media (max-width: 600px) {
+  .water { padding: var(--sp-4); }
+  .water__head { gap: var(--sp-3); }
+}

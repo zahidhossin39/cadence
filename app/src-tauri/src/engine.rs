@@ -94,6 +94,8 @@ pub struct EngineState {
     pub is_away: bool,
     pub away_secs: u64,
     pub last_fatigue: Fatigue,
+    /// Last water nudge (desktop; the phone's service keeps its own).
+    pub water_nudged_at: Option<chrono::DateTime<Utc>>,
 }
 
 pub type SharedEngineState = Arc<Mutex<EngineState>>;
@@ -114,6 +116,8 @@ pub struct LiveSnapshot {
     pub battery: f32,
     pub day_state: DayState,
     pub focus_session: Option<FocusSession>,
+    /// Phone: the break service is timing breaks (and sending the reminders).
+    pub service: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -168,6 +172,15 @@ fn task_checks(app: &AppHandle, st: &mut EngineState) -> bool {
         }
     }
 
+    #[cfg(desktop)]
+    if water_due(&st.settings, &st.day_state, &mut st.water_nudged_at) {
+        notify(
+            app,
+            "Time for some water?",
+            &format!("{} of {} glasses so far today.", st.day_state.water, st.settings.water_goal),
+        );
+    }
+
     let decay = st.settings.task_decay_days;
     let fading: Vec<usize> = st
         .tasks
@@ -195,6 +208,41 @@ fn task_checks(app: &AppHandle, st: &mut EngineState) -> bool {
         changed = true;
     }
     changed
+}
+
+/// Behind on water and nothing logged for a while, during the day. The phone
+/// has the same rule in BreakService.kt (waterDue).
+#[cfg(desktop)]
+fn water_due(settings: &Settings, day: &DayState, nudged: &mut Option<chrono::DateTime<Utc>>) -> bool {
+    use chrono::Timelike;
+    if settings.water_goal == 0 || !settings.water_reminders || day.water >= settings.water_goal {
+        return false;
+    }
+    let now = chrono::Local::now();
+    let mins = now.hour() as i64 * 60 + now.minute() as i64;
+    // 9:00 to 21:00 only; the day's goal is paced from 8:00 to 22:00.
+    if !(9 * 60..21 * 60).contains(&mins) {
+        return false;
+    }
+    let expected = settings.water_goal as f64 * (mins - 8 * 60) as f64 / (14.0 * 60.0);
+    if (day.water as f64) >= expected.floor() {
+        return false;
+    }
+    let ninety = chrono::Duration::minutes(90);
+    let last = day
+        .water_last
+        .as_deref()
+        .and_then(|d| chrono::DateTime::parse_from_rfc3339(d).ok())
+        .map(|d| d.with_timezone(&Utc));
+    let utc = Utc::now();
+    if last.map(|l| utc - l < ninety).unwrap_or(false) {
+        return false;
+    }
+    if nudged.map(|n| utc - n < ninety).unwrap_or(false) {
+        return false;
+    }
+    *nudged = Some(utc);
+    true
 }
 
 fn persist(st: &mut EngineState) {
@@ -365,14 +413,17 @@ pub fn start_engine(
                 battery: st.day_state.battery,
                 day_state: st.day_state.clone(),
                 focus_session: st.focus_tracker.current().cloned(),
+                service: crate::phone::service_running(),
             };
 
             let _ = app.emit("tick", snapshot);
 
-            // Home-screen widget. The lock must be released first (see widget.rs).
+            // Break service and home-screen widget. Both call into Android, so
+            // the lock must be released first (see widget.rs).
             #[cfg(target_os = "android")]
             {
                 drop(state_guard);
+                crate::phone::sync(&app, &state);
                 if ticks % 3 == 0 {
                     crate::widget::sync(&app, &state);
                 }
@@ -420,6 +471,12 @@ fn tick_channel(
                 #[cfg(mobile)]
                 {
                     let _ = current_process;
+                    // The phone's break service owns the countdown and the
+                    // reminder; this channel only shows its numbers.
+                    if crate::phone::service_running() {
+                        channel.seconds_remaining = 1;
+                        return false;
+                    }
                     transition_stage(app, channel_name, channel, BreakStage::Due, 0, skips_left, settings.hard_lock);
                 }
                 #[cfg(desktop)]
@@ -500,6 +557,7 @@ fn tick_channel(
                 );
                 overlay::hide_overlays(app);
                 *channel = ChannelState::new(base_interval);
+                crate::phone::restart_timer(channel_name);
             }
         }
         _ => {}

@@ -22,6 +22,7 @@ function day(offset: number, taken: number): DayState {
     active_secs: taken * 3000,
     longest_sit_secs: 2400,
     battery: 70,
+    water: offset === 0 ? 3 : 5,
   };
 }
 
@@ -54,6 +55,9 @@ const settings: Settings = {
   theme_accent: "instrument",
   onboarded: true,
   daily_break_goal: 8,
+  break_style: "gentle",
+  water_goal: 8,
+  water_reminders: true,
 };
 
 function task(id: string, title: string, extra: Partial<Task> = {}): Task {
@@ -140,6 +144,11 @@ export function installDevMock() {
       case "archive_task":
         tasks = tasks.map((t) => (t.id === a.id ? { ...t, archived: true, active: false } : t));
         return tasks.find((t) => t.id === a.id);
+      case "add_water":
+        history[0] = { ...history[0], water: Math.max(0, (history[0].water ?? 0) + Number(a.delta)) };
+        return history[0].water;
+      case "phone_permissions":
+        return { overlay: false, usage: false };
       case "check_update":
         return null;
       default:

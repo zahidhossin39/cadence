@@ -85,3 +85,9 @@
   display: flex;
   gap: var(--sp-2);
 }
+
+/* The break-style question needs the room the illustration would take. */
+.onboarding__step.is-choice {
+  gap: var(--sp-4);
+  padding-top: 0;
+}
