@@ -105,9 +105,21 @@ class BreakPlugin(private val activity: Activity) : Plugin(activity) {
           )
         }
         "usage" -> activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-        "battery" -> activity.startActivity(
-          Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}"))
-        )
+        "battery" -> {
+          // Xiaomi stops background apps unless Autostart is on, and clearing
+          // Recents kills the break timer. Open that switch directly there.
+          val miui = Intent().setClassName(
+            "com.miui.securitycenter",
+            "com.miui.permcenter.autostart.AutoStartManagementActivity"
+          )
+          val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}"))
+          val isXiaomi = Build.MANUFACTURER.equals("xiaomi", ignoreCase = true)
+          try {
+            activity.startActivity(if (isXiaomi) miui else details)
+          } catch (e: Exception) {
+            activity.startActivity(details)
+          }
+        }
         "preview" -> {
           if (BreakService.instance == null) BreakService.start(activity)
           activity.window.decorView.postDelayed({ BreakService.instance?.preview() }, 600)

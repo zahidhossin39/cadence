@@ -80,31 +80,47 @@ class BreakOverlay(private val context: Context) {
     glow = null
   }
 
-  private class GlowView(context: Context, private val color: Int, private val band: Float) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var level = 0.3f
+  /**
+   * The edge bands are drawn once; the pulse only animates the view's alpha,
+   * which the GPU applies without redrawing (no work per frame on the main
+   * thread, no garbage).
+   */
+  private class GlowView(context: Context, color: Int, private val band: Float) : View(context) {
+    private val on = Color.argb(230, Color.red(color), Color.green(color), Color.blue(color))
+    private val off = Color.argb(0, Color.red(color), Color.green(color), Color.blue(color))
+    private val top = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bottom = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val left = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val right = Paint(Paint.ANTI_ALIAS_FLAG)
     private val anim = ValueAnimator.ofFloat(0.25f, 0.9f).apply {
       duration = 1600
       repeatMode = ValueAnimator.REVERSE
       repeatCount = ValueAnimator.INFINITE
-      addUpdateListener { level = it.animatedValue as Float; invalidate() }
+      addUpdateListener { alpha = it.animatedValue as Float }
+    }
+
+    init {
+      alpha = 0.25f
+      setLayerType(LAYER_TYPE_HARDWARE, null)
     }
 
     fun start() = anim.start()
     fun stop() = anim.cancel()
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+      val fw = w.toFloat(); val fh = h.toFloat()
+      top.shader = LinearGradient(0f, 0f, 0f, band, on, off, Shader.TileMode.CLAMP)
+      bottom.shader = LinearGradient(0f, fh, 0f, fh - band, on, off, Shader.TileMode.CLAMP)
+      left.shader = LinearGradient(0f, 0f, band, 0f, on, off, Shader.TileMode.CLAMP)
+      right.shader = LinearGradient(fw, 0f, fw - band, 0f, on, off, Shader.TileMode.CLAMP)
+    }
+
     override fun onDraw(canvas: Canvas) {
       val w = width.toFloat(); val h = height.toFloat()
-      val on = Color.argb((level * 230).toInt(), Color.red(color), Color.green(color), Color.blue(color))
-      val off = Color.argb(0, Color.red(color), Color.green(color), Color.blue(color))
-      paint.shader = LinearGradient(0f, 0f, 0f, band, on, off, Shader.TileMode.CLAMP)
-      canvas.drawRect(0f, 0f, w, band, paint)
-      paint.shader = LinearGradient(0f, h, 0f, h - band, on, off, Shader.TileMode.CLAMP)
-      canvas.drawRect(0f, h - band, w, h, paint)
-      paint.shader = LinearGradient(0f, 0f, band, 0f, on, off, Shader.TileMode.CLAMP)
-      canvas.drawRect(0f, 0f, band, h, paint)
-      paint.shader = LinearGradient(w, 0f, w - band, 0f, on, off, Shader.TileMode.CLAMP)
-      canvas.drawRect(w - band, 0f, w, h, paint)
+      canvas.drawRect(0f, 0f, w, band, top)
+      canvas.drawRect(0f, h - band, w, h, bottom)
+      canvas.drawRect(0f, 0f, band, h, left)
+      canvas.drawRect(w - band, 0f, w, h, right)
     }
   }
 
