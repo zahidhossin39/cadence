@@ -54,6 +54,12 @@ function taskNotifId(taskId: string): number {
 }
 
 const taskScheduled = new Map<number, number>(); // notification id -> fire time
+// Reminders that were already due when we saw them, shown at once ("taskId@time").
+const firedLate = new Set<string>();
+const LATE_WINDOW_MS = 2 * 60_000;
+
+const taskBody = (t: Task) =>
+  t.first_step ? `First step: ${t.first_step}` : "You asked to be reminded now.";
 
 /** Hand every future task reminder to Android; cancel ones that went away. */
 export async function syncTaskReminders() {
@@ -69,13 +75,38 @@ export async function syncTaskReminders() {
   for (const t of tasks) {
     if (t.done || t.archived || t.reminded || !t.remind_at) continue;
     const at = new Date(t.remind_at).getTime();
-    if (Number.isNaN(at) || at <= now) continue;
+    if (Number.isNaN(at)) continue;
+    if (at <= now) {
+      // Passed before we could hand it to Android (picked for "right now", or
+      // due between two syncs). Show it now instead of dropping it silently.
+      // Skip ones Android already had an alarm for: it fired them itself.
+      const key = `${t.id}@${at}`;
+      const id = taskNotifId(t.id);
+      const handed = taskScheduled.get(id) === at;
+      if (!handed && now - at < LATE_WINDOW_MS && !firedLate.has(key)) {
+        firedLate.add(key);
+        // An alarm still set for its old, later time: drop it first, or the
+        // cleanup below would cancel this very notification (same id).
+        if (taskScheduled.has(id)) {
+          taskScheduled.delete(id);
+          await cancel([id]).catch(() => {});
+        }
+        try {
+          sendNotification({ id, title: t.title, body: taskBody(t) });
+        } catch {
+          firedLate.delete(key);
+        }
+      }
+      continue;
+    }
     want.set(taskNotifId(t.id), { at, task: t });
   }
-  for (const [id] of taskScheduled) {
+  for (const [id, at] of taskScheduled) {
     if (!want.has(id)) {
       taskScheduled.delete(id);
-      cancel([id]).catch(() => {});
+      // Only call off alarms that haven't gone off yet; cancelling one that
+      // already fired would pull it out of the notification shade.
+      if (at > now) cancel([id]).catch(() => {});
     }
   }
   for (const [id, { at, task }] of want) {
@@ -86,7 +117,7 @@ export async function syncTaskReminders() {
       sendNotification({
         id,
         title: task.title,
-        body: task.first_step ? `First step: ${task.first_step}` : "You asked to be reminded now.",
+        body: taskBody(task),
         schedule: Schedule.at(new Date(at), false, true),
       });
     } catch {

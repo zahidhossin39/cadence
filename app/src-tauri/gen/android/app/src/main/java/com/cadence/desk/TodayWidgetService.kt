@@ -91,7 +91,7 @@ class TodayWidgetService : RemoteViewsService() {
       return v
     }
 
-    /** "6:00 PM", "Tomorrow 9:00 AM", "Mon 9:00 AM", or "Next break". */
+    /** "6:00 PM", "Tomorrow 9:00 AM", "Mon 9:00 AM", "Dec 20 9:00 AM", or "Next break". */
     private fun reminder(t: JSONObject): String? {
       val at = t.optLong("remindAt", 0L)
       if (at > 0) {
@@ -102,7 +102,12 @@ class TodayWidgetService : RemoteViewsService() {
         if (tomorrow.get(Calendar.YEAR) == that.get(Calendar.YEAR) &&
           tomorrow.get(Calendar.DAY_OF_YEAR) == that.get(Calendar.DAY_OF_YEAR)
         ) return "Tomorrow $time"
-        val day = DateFormat.format("EEE", Date(at))
+        // Same rule as dateLabel in taskTime.ts: a weekday alone is only
+        // unambiguous within the coming week, so further out show the date.
+        val days = (at - System.currentTimeMillis()) / 86_400_000.0
+        val pattern = if (days < 6) "EEE"
+          else DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "MMMd")
+        val day = DateFormat.format(pattern, Date(at))
         return "$day $time"
       }
       if (t.optBoolean("onBreak")) return "Next break"
