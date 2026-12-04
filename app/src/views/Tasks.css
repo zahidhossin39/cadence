@@ -415,3 +415,20 @@
   .task-editor { margin-left: 0; }
   .chip-pick__label { min-width: 100%; }
 }
+
+/* "Set time" chip: opens the time picker, then shows what was picked. */
+.pick-chip--time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-style: dashed;
+  color: var(--md-primary);
+}
+
+.pick-chip--time[aria-pressed="true"] {
+  border-style: solid;
+}
+
+.pick-chip__text {
+  animation: rise var(--dur-medium) var(--ease-decelerate);
+}

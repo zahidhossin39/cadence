@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Icon } from "../components/Icon";
 import { Settings, Task } from "../types";
-import { WHEN_CHOICES, allTags, isFading, reminderLabel } from "../taskTime";
+import { TimePicker } from "../components/TimePicker";
+import { WHEN_CHOICES, allTags, customWhen, dateLabel, isFading, reminderLabel, whenDate } from "../taskTime";
 import "./Tasks.css";
 
 type TasksViewProps = {
@@ -39,6 +40,71 @@ function ChipPick({
           {o.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Reminder chips: the quick presets, plus "Set time" for an exact day and time
+ * (opens the time picker). `onChange(null)` means no reminder.
+ */
+function RemindPick({
+  value,
+  initial,
+  canClear,
+  onChange,
+}: {
+  value: string | null;
+  /** Where the picker starts when nothing is picked yet. */
+  initial?: Date | null;
+  canClear: boolean;
+  onChange: (v: string | null) => void;
+}) {
+  const [picking, setPicking] = useState(false);
+  const picked = whenDate(value);
+  return (
+    <div className="chip-pick" role="group" aria-label="Remind">
+      <span className="label-m muted chip-pick__label">Remind</span>
+      {WHEN_CHOICES.map((o) => (
+        <button
+          key={o.key}
+          type="button"
+          className="pick-chip state"
+          aria-pressed={value === o.key}
+          onClick={() => onChange(value === o.key ? null : o.key)}
+        >
+          {o.label}
+        </button>
+      ))}
+      <button
+        type="button"
+        className="pick-chip pick-chip--time state"
+        aria-pressed={!!picked}
+        aria-haspopup="dialog"
+        onClick={() => setPicking(true)}
+      >
+        <Icon name="timer" size={15} />
+        <span key={picked ? picked.getTime() : "none"} className="pick-chip__text">
+          {picked ? dateLabel(picked) : "Set time"}
+        </span>
+      </button>
+      <TimePicker
+        open={picking}
+        initial={picked ?? initial}
+        onCancel={() => setPicking(false)}
+        onSet={(at) => {
+          setPicking(false);
+          onChange(customWhen(at));
+        }}
+        onClear={
+          canClear
+            ? () => {
+                setPicking(false);
+                onChange(null);
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }
@@ -162,11 +228,11 @@ export function TasksView({ settings, autoFocusAdd }: TasksViewProps) {
           Add tag
         </button>
       </form>
-      <ChipPick
-        label="Remind"
-        options={WHEN_CHOICES}
+      <RemindPick
         value={null}
-        onChange={(v) => v && run("set_task_when", { id: t.id, when: v })}
+        initial={t.remind_at && !t.reminded ? new Date(t.remind_at) : null}
+        canClear={!!reminderLabel(t)}
+        onChange={(v) => run("set_task_when", { id: t.id, when: v ?? "none" })}
       />
       {reminderLabel(t) && (
         <button type="button" className="btn btn--text state task-editor__clear" onClick={() => run("set_task_when", { id: t.id, when: "none" })}>
@@ -324,7 +390,7 @@ export function TasksView({ settings, autoFocusAdd }: TasksViewProps) {
         {newTitle.trim() && (
           <div className="task-add__options">
             <ChipPick label="Tag" options={tagOptions} value={newTag} onChange={setNewTag} />
-            <ChipPick label="Remind" options={WHEN_CHOICES} value={newWhen} onChange={setNewWhen} />
+            <RemindPick value={newWhen} canClear={!!newWhen} onChange={setNewWhen} />
           </div>
         )}
       </form>

@@ -89,7 +89,22 @@ fn next_local(h: u32, m: u32, days_ahead: i64) -> DateTime<Utc> {
 
 /// Turns a "when" choice from the UI into a reminder.
 /// Returns (clock time, at next break). "none" clears both.
+/// "at:<RFC 3339>" is an exact time picked in the time picker.
 pub fn resolve_when(key: &str) -> Result<(Option<DateTime<Utc>>, bool), String> {
+    if let Some(raw) = key.strip_prefix("at:") {
+        let at = DateTime::parse_from_rfc3339(raw)
+            .map_err(|_| "That time didn't make sense. Try picking it again.".to_string())?
+            .with_timezone(&Utc);
+        // A few seconds of grace: the picker's "in 1 minute" shouldn't fail
+        // just because the click took a moment to arrive.
+        if at <= Utc::now() - Duration::seconds(30) {
+            return Err("That time has already passed. Pick a later one.".to_string());
+        }
+        if at > Utc::now() + Duration::days(366) {
+            return Err("Reminders can be set up to a year ahead.".to_string());
+        }
+        return Ok((Some(at), false));
+    }
     Ok(match key {
         "none" => (None, false),
         "next_break" => (None, true),
@@ -285,6 +300,23 @@ mod tests {
         assert_eq!(resolve_when("next_break").unwrap(), (None, true));
         assert_eq!(resolve_when("none").unwrap(), (None, false));
         assert!(resolve_when("someday").is_err());
+    }
+
+    #[test]
+    fn picked_times_must_be_ahead() {
+        let later = Utc::now() + Duration::days(3);
+        let (at, on_break) = resolve_when(&format!("at:{}", later.to_rfc3339())).unwrap();
+        assert_eq!(at.unwrap().timestamp(), later.timestamp());
+        assert!(!on_break);
+        let past = Utc::now() - Duration::hours(1);
+        assert!(resolve_when(&format!("at:{}", past.to_rfc3339())).is_err());
+        let far = Utc::now() + Duration::days(400);
+        assert!(resolve_when(&format!("at:{}", far.to_rfc3339())).is_err());
+        assert!(resolve_when("at:soon").is_err());
+        // The exact shape JavaScript's toISOString() sends.
+        assert!(resolve_when("at:2099-01-01T09:15:00.000Z").is_err()); // too far
+        let js = (Utc::now() + Duration::days(2)).format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+        assert!(resolve_when(&format!("at:{js}")).unwrap().0.is_some());
     }
 
     #[test]

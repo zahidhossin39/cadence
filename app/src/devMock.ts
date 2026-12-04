@@ -126,7 +126,11 @@ export function installDevMock() {
       case "list_tasks":
         return tasks;
       case "add_task": {
-        const t = task(String(Date.now()), String(a.title), { tag: (a.tag as string) ?? null });
+        const w = (a.when as string | null) ?? null;
+        const t = task(String(Date.now()), String(a.title), {
+          tag: (a.tag as string) ?? null,
+          remind_at: w?.startsWith("at:") ? w.slice(3) : null,
+        });
         tasks = [t, ...tasks];
         return t;
       }
@@ -136,11 +140,12 @@ export function installDevMock() {
       case "toggle_task_active":
         tasks = tasks.map((t) => (t.id === a.id ? { ...t, active: !t.active, touched: iso(0) } : t));
         return tasks.find((t) => t.id === a.id);
-      case "set_task_when":
-        tasks = tasks.map((t) =>
-          t.id === a.id ? { ...t, remind_at: new Date(now + DAY).toISOString(), reminded: false, touched: iso(0) } : t
-        );
+      case "set_task_when": {
+        const w = String(a.when);
+        const at = w === "none" ? null : w.startsWith("at:") ? w.slice(3) : new Date(now + DAY).toISOString();
+        tasks = tasks.map((t) => (t.id === a.id ? { ...t, remind_at: at, reminded: false, touched: iso(0) } : t));
         return tasks.find((t) => t.id === a.id);
+      }
       case "archive_task":
         tasks = tasks.map((t) => (t.id === a.id ? { ...t, archived: true, active: false } : t));
         return tasks.find((t) => t.id === a.id);
