@@ -1,12 +1,6 @@
 import { Task } from "./types";
 
 /* "When" choices for a task. Keys match tasks::resolve_when in Rust. */
-export const WHEN_CHOICES: { key: string; label: string }[] = [
-  { key: "next_break", label: "Next break" },
-  { key: "lunch", label: "After lunch" },
-  { key: "tonight", label: "Tonight" },
-  { key: "tomorrow", label: "Tomorrow" },
-];
 
 /** A time picked in the time picker, as a "when" key for Rust. */
 export const customWhen = (at: Date) => `at:${at.toISOString()}`;

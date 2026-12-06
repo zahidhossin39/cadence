@@ -128,10 +128,11 @@ export function installDevMock() {
       case "add_task": {
         const w = (a.when as string | null) ?? null;
         const t = task(String(Date.now()), String(a.title), {
+          active: false,
           tag: (a.tag as string) ?? null,
           remind_at: w?.startsWith("at:") ? w.slice(3) : null,
         });
-        tasks = [t, ...tasks];
+        tasks = [...tasks, t];
         return t;
       }
       case "complete_task":
@@ -142,9 +143,34 @@ export function installDevMock() {
         return tasks.find((t) => t.id === a.id);
       case "set_task_when": {
         const w = String(a.when);
-        const at = w === "none" ? null : w.startsWith("at:") ? w.slice(3) : new Date(now + DAY).toISOString();
-        tasks = tasks.map((t) => (t.id === a.id ? { ...t, remind_at: at, reminded: false, touched: iso(0) } : t));
+        const brk = w === "next_break";
+        const at = w === "none" || brk ? null : w.startsWith("at:") ? w.slice(3) : new Date(now + DAY).toISOString();
+        tasks = tasks.map((t) =>
+          t.id === a.id ? { ...t, remind_at: at, remind_on_break: brk, reminded: false, touched: iso(0) } : t
+        );
         return tasks.find((t) => t.id === a.id);
+      }
+      case "set_task_tag":
+        tasks = tasks.map((t) => (t.id === a.id ? { ...t, tag: (a.tag as string) || null } : t));
+        return tasks.find((t) => t.id === a.id);
+      case "rename_task":
+        tasks = tasks.map((t) => (t.id === a.id ? { ...t, title: String(a.title).trim() } : t));
+        return tasks.find((t) => t.id === a.id);
+      case "move_task": {
+        const me = tasks.find((t) => t.id === a.id)!;
+        const open = (t: (typeof tasks)[number]) => !t.done && !t.archived;
+        if (a.active && !me.active && tasks.filter((t) => t.active && open(t)).length >= settings.wip_limit)
+          throw `Now holds ${settings.wip_limit} at a time. Move one to Later first.`;
+        const rest = tasks.filter((t) => t.id !== a.id);
+        const moved = { ...me, active: Boolean(a.active) };
+        let at = a.before ? rest.findIndex((t) => t.id === a.before) : -1;
+        if (at < 0) {
+          const last = rest.map((t) => open(t) && t.active === moved.active).lastIndexOf(true);
+          at = last < 0 ? rest.length : last + 1;
+        }
+        rest.splice(at, 0, moved);
+        tasks = rest;
+        return moved;
       }
       case "archive_task":
         tasks = tasks.map((t) => (t.id === a.id ? { ...t, archived: true, active: false } : t));

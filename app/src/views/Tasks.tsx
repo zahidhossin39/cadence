@@ -3,7 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { Icon } from "../components/Icon";
 import { Settings, Task } from "../types";
 import { TimePicker } from "../components/TimePicker";
-import { WHEN_CHOICES, allTags, customWhen, dateLabel, isFading, reminderLabel, whenDate } from "../taskTime";
+import { allTags, customWhen, dateLabel, isFading, reminderLabel, whenDate } from "../taskTime";
+import { ListKey, useTaskDrag } from "./taskDrag";
 import "./Tasks.css";
 
 type TasksViewProps = {
@@ -14,90 +15,117 @@ type TasksViewProps = {
 
 type RowAction = { icon: string; label: string; onClick: () => void; danger?: boolean };
 
-/** One-choice chip row. Tapping the chosen chip again clears it. */
-function ChipPick({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { key: string; label: string }[];
-  value: string | null;
-  onChange: (v: string | null) => void;
-}) {
+/**
+ * Tag chips. Tapping the chosen one again clears it; "+ New" turns into a
+ * small field right in the row, and the typed tag is created and chosen.
+ */
+function TagPick({ tags, value, onChange }: { tags: string[]; value: string | null; onChange: (v: string | null) => void }) {
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState("");
+  const shown = value && !tags.includes(value) ? [...tags, value] : tags;
+  const commit = () => {
+    const t = draft.trim().replace(/^#+/, "").toLowerCase().slice(0, 16);
+    if (t) onChange(t);
+    setDraft("");
+    setAdding(false);
+  };
   return (
-    <div className="chip-pick" role="group" aria-label={label}>
-      <span className="label-m muted chip-pick__label">{label}</span>
-      {options.map((o) => (
+    <div className="chip-pick" role="group" aria-label="Tag">
+      <span className="label-m muted chip-pick__label">Tag</span>
+      {shown.map((t) => (
         <button
-          key={o.key}
+          key={t}
           type="button"
           className="pick-chip state"
-          aria-pressed={value === o.key}
-          onClick={() => onChange(value === o.key ? null : o.key)}
+          aria-pressed={value === t}
+          onClick={() => onChange(value === t ? null : t)}
         >
-          {o.label}
+          #{t}
         </button>
       ))}
+      {adding ? (
+        <span className="pick-chip pick-chip--input">
+          #
+          <input
+            autoFocus
+            className="pick-chip__field"
+            aria-label="New tag"
+            placeholder="tag"
+            maxLength={16}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter here must not submit the add-task form around it.
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commit();
+              } else if (e.key === "Escape") {
+                setDraft("");
+                setAdding(false);
+              }
+            }}
+            onBlur={commit}
+          />
+        </span>
+      ) : (
+        <button type="button" className="pick-chip pick-chip--new state" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={14} /> New
+        </button>
+      )}
     </div>
   );
 }
 
 /**
- * Reminder chips: the quick presets, plus "Set time" for an exact day and time
- * (opens the time picker). `onChange(null)` means no reminder.
+ * Reminder: "Next break" (whenever Breather's next break comes), or an exact
+ * day and time from the picker. A picked time shows as a chip: tap to change
+ * it, ✕ to clear. Values are "when" keys; `onChange(null)` means none.
  */
-function RemindPick({
-  value,
-  initial,
-  canClear,
-  onChange,
-}: {
-  value: string | null;
-  /** Where the picker starts when nothing is picked yet. */
-  initial?: Date | null;
-  canClear: boolean;
-  onChange: (v: string | null) => void;
-}) {
+function RemindPick({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
   const [picking, setPicking] = useState(false);
   const picked = whenDate(value);
   return (
     <div className="chip-pick" role="group" aria-label="Remind">
       <span className="label-m muted chip-pick__label">Remind</span>
-      {WHEN_CHOICES.map((o) => (
-        <button
-          key={o.key}
-          type="button"
-          className="pick-chip state"
-          aria-pressed={value === o.key}
-          onClick={() => onChange(value === o.key ? null : o.key)}
-        >
-          {o.label}
-        </button>
-      ))}
       <button
         type="button"
-        className="pick-chip pick-chip--time state"
-        aria-pressed={!!picked}
-        aria-haspopup="dialog"
-        onClick={() => setPicking(true)}
+        className="pick-chip state"
+        aria-pressed={value === "next_break"}
+        onClick={() => onChange(value === "next_break" ? null : "next_break")}
       >
-        <Icon name="timer" size={15} />
-        <span key={picked ? picked.getTime() : "none"} className="pick-chip__text">
-          {picked ? dateLabel(picked) : "Set time"}
-        </span>
+        <Icon name="leaf" size={14} /> Next break
       </button>
+      {picked ? (
+        <span className="pick-time" key={picked.getTime()}>
+          <button
+            type="button"
+            className="pick-chip pick-time__main state"
+            aria-pressed="true"
+            aria-haspopup="dialog"
+            aria-label={`Reminder ${dateLabel(picked)}. Change`}
+            onClick={() => setPicking(true)}
+          >
+            <Icon name="bell" size={14} /> {dateLabel(picked)}
+          </button>
+          <button type="button" className="pick-time__clear state" aria-label="Clear reminder" onClick={() => onChange(null)}>
+            <Icon name="close" size={14} />
+          </button>
+        </span>
+      ) : (
+        <button type="button" className="pick-chip pick-chip--time state" aria-haspopup="dialog" onClick={() => setPicking(true)}>
+          <Icon name="timer" size={15} /> Set time
+        </button>
+      )}
       <TimePicker
         open={picking}
-        initial={picked ?? initial}
+        initial={picked}
         onCancel={() => setPicking(false)}
         onSet={(at) => {
           setPicking(false);
           onChange(customWhen(at));
         }}
         onClear={
-          canClear
+          picked
             ? () => {
                 setPicking(false);
                 onChange(null);
@@ -107,6 +135,13 @@ function RemindPick({
       />
     </div>
   );
+}
+
+/** A task's reminder as a "when" key, for RemindPick. */
+function taskWhen(t: Task): string | null {
+  if (t.remind_on_break) return "next_break";
+  if (t.remind_at && !t.reminded) return customWhen(new Date(t.remind_at));
+  return null;
 }
 
 export function TasksView({ settings, autoFocusAdd }: TasksViewProps) {
@@ -119,7 +154,8 @@ export function TasksView({ settings, autoFocusAdd }: TasksViewProps) {
   const [completing, setCompleting] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [stepDraft, setStepDraft] = useState("");
-  const [tagDraft, setTagDraft] = useState("");
+  const [titleDraft, setTitleDraft] = useState("");
+  const [refused, setRefused] = useState(false);
 
   const reload = () => {
     invoke<Task[]>("list_tasks").then(setTasks).catch(() => {});
@@ -177,17 +213,54 @@ export function TasksView({ settings, autoFocusAdd }: TasksViewProps) {
     }
     setEditing(t.id);
     setStepDraft(t.first_step ?? "");
-    setTagDraft("");
+    setTitleDraft(t.title);
+  };
+
+  const saveTitle = (t: Task) => {
+    const title = titleDraft.trim();
+    if (!title) setTitleDraft(t.title); // emptied: put the old name back
+    else if (title !== t.title) run("rename_task", { id: t.id, title });
   };
 
   const wipLimit = settings?.wip_limit ?? 3;
   const decayDays = settings?.task_decay_days ?? 14;
   const tags = allTags(tasks);
-  const tagOptions = tags.map((t) => ({ key: t, label: `#${t}` }));
 
   const open = tasks.filter((t) => !t.archived && !t.done);
   const active = open.filter((t) => t.active);
   const parked = open.filter((t) => !t.active);
+
+  const sortDrag = useTaskDrag({
+    lists: { now: active.map((t) => t.id), later: parked.map((t) => t.id) },
+    canEnter: (list, from) => list !== "now" || from === "now" || active.length < wipLimit,
+    onStart: () => setEditing(null),
+    onDrop: (id, list, before) => {
+      // Show the new order at once; the reload confirms it.
+      setTasks((all) => {
+        const me = all.find((t) => t.id === id);
+        if (!me) return all;
+        const rest = all.filter((t) => t.id !== id);
+        const moved = { ...me, active: list === "now" };
+        let at = before ? rest.findIndex((t) => t.id === before) : -1;
+        if (at < 0) {
+          const last = rest.map((t) => !t.done && !t.archived && t.active === moved.active).lastIndexOf(true);
+          at = last < 0 ? rest.length : last + 1;
+        }
+        rest.splice(at, 0, moved);
+        return rest;
+      });
+      run("move_task", { id, active: list === "now", before });
+    },
+  });
+
+  // Hovering a full Now with a Later task: nudge so the refusal is felt.
+  const overFull = sortDrag.over?.list === "now" && sortDrag.over.blocked;
+  useEffect(() => {
+    if (!overFull) return;
+    setRefused(true);
+    const t = window.setTimeout(() => setRefused(false), 420);
+    return () => window.clearTimeout(t);
+  }, [overFull]);
   const done = tasks.filter((t) => t.done);
   const faded = tasks.filter((t) => t.archived && !t.done);
   const fading = open.filter((t) => isFading(t, decayDays));
@@ -202,43 +275,8 @@ export function TasksView({ settings, autoFocusAdd }: TasksViewProps) {
 
   const editor = (t: Task) => (
     <div className="task-editor">
-      <ChipPick
-        label="Tag"
-        options={tagOptions}
-        value={t.tag}
-        onChange={(v) => run("set_task_tag", { id: t.id, tag: v })}
-      />
-      <form
-        className="task-editor__row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (tagDraft.trim()) run("set_task_tag", { id: t.id, tag: tagDraft });
-          setTagDraft("");
-        }}
-      >
-        <input
-          className="task-editor__input body-m"
-          placeholder="New tag"
-          aria-label="New tag"
-          value={tagDraft}
-          maxLength={16}
-          onChange={(e) => setTagDraft(e.target.value)}
-        />
-        <button type="submit" className="btn btn--text state" disabled={!tagDraft.trim()}>
-          Add tag
-        </button>
-      </form>
-      <RemindPick
-        value={null}
-        initial={t.remind_at && !t.reminded ? new Date(t.remind_at) : null}
-        canClear={!!reminderLabel(t)}
-        onChange={(v) => run("set_task_when", { id: t.id, when: v ?? "none" })}
-      />
-      {reminderLabel(t) && (
-        <button type="button" className="btn btn--text state task-editor__clear" onClick={() => run("set_task_when", { id: t.id, when: "none" })}>
-          Clear reminder ({reminderLabel(t)})
-        </button>
-      )}
+      <TagPick tags={tags} value={t.tag} onChange={(v) => run("set_task_tag", { id: t.id, tag: v })} />
+      <RemindPick value={taskWhen(t)} onChange={(v) => run("set_task_when", { id: t.id, when: v ?? "none" })} />
       <form
         className="task-editor__row"
         onSubmit={(e) => {
@@ -257,19 +295,54 @@ export function TasksView({ settings, autoFocusAdd }: TasksViewProps) {
           Save step
         </button>
       </form>
+      <div className="task-editor__foot">
+        <button
+          type="button"
+          className="btn btn--text state"
+          disabled={!t.active && active.length >= wipLimit}
+          title={!t.active && active.length >= wipLimit ? `Now holds ${wipLimit} at a time` : undefined}
+          onClick={() => {
+            setEditing(null);
+            run("toggle_task_active", { id: t.id });
+          }}
+        >
+          <Icon name={t.active ? "later" : "now"} size={16} /> {t.active ? "Move to Later" : "Move to Now"}
+        </button>
+        <span className="body-s muted task-editor__hint">Tip: hold a task to drag it</span>
+      </div>
     </div>
   );
 
-  const row = (task: Task, actions: RowAction[], checkable = true) => {
+  const row = (task: Task, actions: RowAction[], checkable = true, list?: ListKey) => {
     const when = reminderLabel(task);
     const isEditing = editing === task.id;
+    const lifted = sortDrag.drag?.id === task.id;
+    const meta = (task.tag || when || task.steps_done > 0) && (
+      <span className="task__meta">
+        {task.tag && <span className="task__tag">#{task.tag}</span>}
+        {when && (
+          <span className="task__when">
+            <Icon name="bell" size={13} /> {when}
+          </span>
+        )}
+        {task.steps_done > 0 && (
+          <span className="task__steps">
+            {task.steps_done} step{task.steps_done === 1 ? "" : "s"} done
+          </span>
+        )}
+      </span>
+    );
     return (
       <li
         key={task.id}
-        className={`task state ${completing === task.id ? "is-completing" : ""} ${task.done ? "is-done" : ""} ${isEditing ? "is-editing" : ""}`}
-        style={{ opacity: checkable && !isEditing ? freshness(task.touched) : undefined }}
+        data-task-id={list ? task.id : undefined}
+        className={`task state ${completing === task.id ? "is-completing" : ""} ${task.done ? "is-done" : ""} ${isEditing ? "is-editing" : ""} ${lifted ? "is-lifted" : ""} ${sortDrag.drag && !lifted ? "is-sliding" : ""}`}
+        style={{
+          opacity: checkable && !isEditing && !lifted ? freshness(task.touched) : undefined,
+          ...(list ? sortDrag.rowStyle(task.id, list) : undefined),
+        }}
       >
-        <div className="task__main">
+        <div className="task__main" {...(list && !isEditing ? sortDrag.handle(task.id, list) : {})}>
           {checkable ? (
             <button
               type="button"
@@ -284,31 +357,53 @@ export function TasksView({ settings, autoFocusAdd }: TasksViewProps) {
               <Icon name="check" size={14} />
             </span>
           )}
-          <button
-            type="button"
-            className="task__body"
-            disabled={!checkable}
-            aria-expanded={checkable ? isEditing : undefined}
-            onClick={() => checkable && openEditor(task)}
-          >
-            <span className="body-l task__title">{task.title}</span>
-            {(task.tag || when || task.steps_done > 0) && (
-              <span className="task__meta">
-                {task.tag && <span className="task__tag">#{task.tag}</span>}
-                {when && (
-                  <span className="task__when">
-                    <Icon name="bell" size={13} /> {when}
-                  </span>
-                )}
-                {task.steps_done > 0 && (
-                  <span className="task__steps">
-                    {task.steps_done} step{task.steps_done === 1 ? "" : "s"} done
-                  </span>
-                )}
-              </span>
-            )}
-          </button>
+          {isEditing ? (
+            <div className="task__body task__body--editing">
+              <label className="task__title-edit">
+                <input
+                  className="body-l task__title-input"
+                  aria-label="Task name"
+                  value={titleDraft}
+                  maxLength={120}
+                  onChange={(e) => setTitleDraft(e.target.value)}
+                  onBlur={() => saveTitle(task)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") e.currentTarget.blur();
+                    else if (e.key === "Escape") {
+                      setTitleDraft(task.title);
+                      e.currentTarget.blur();
+                    }
+                  }}
+                />
+                <Icon name="edit" size={15} className="task__title-pen" />
+              </label>
+              {meta}
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="task__body"
+              disabled={!checkable}
+              aria-expanded={checkable ? false : undefined}
+              onClick={() => checkable && openEditor(task)}
+            >
+              <span className="body-l task__title">{task.title}</span>
+              {meta}
+            </button>
+          )}
           <span className="task__actions">
+            {isEditing && (
+              <button
+                type="button"
+                className="icon-btn icon-btn--sm state task__close"
+                aria-label="Close"
+                aria-expanded="true"
+                title="Close"
+                onClick={() => setEditing(null)}
+              >
+                <Icon name="chevron" size={18} />
+              </button>
+            )}
             {actions.map((a) => (
               <button
                 key={a.label}
@@ -389,8 +484,8 @@ export function TasksView({ settings, autoFocusAdd }: TasksViewProps) {
         </div>
         {newTitle.trim() && (
           <div className="task-add__options">
-            <ChipPick label="Tag" options={tagOptions} value={newTag} onChange={setNewTag} />
-            <RemindPick value={newWhen} canClear={!!newWhen} onChange={setNewWhen} />
+            <TagPick tags={tags} value={newTag} onChange={setNewTag} />
+            <RemindPick value={newWhen} onChange={setNewWhen} />
           </div>
         )}
       </form>
@@ -432,7 +527,10 @@ export function TasksView({ settings, autoFocusAdd }: TasksViewProps) {
         </section>
       )}
 
-      <section className="card task-group rise">
+      <section
+        data-drop-list="now"
+        className={`card task-group rise ${sortDrag.over?.list === "now" ? (overFull ? "is-drop-refused" : "is-drop-target") : ""} ${refused ? "is-shaking" : ""}`}
+      >
         <header className="task-group__head">
           <h2 className="title-m">Now</h2>
           <span className="wip" aria-label={`${active.length} of ${wipLimit} slots used`}>
@@ -446,9 +544,7 @@ export function TasksView({ settings, autoFocusAdd }: TasksViewProps) {
         </header>
         {active.length > 0 ? (
           <ul className="task-list">
-            {active.map((t) =>
-              row(t, [{ icon: "later", label: "Move to later", onClick: () => run("toggle_task_active", { id: t.id }) }, del(t.id)])
-            )}
+            {active.map((t) => row(t, [del(t.id)], true, "now"))}
           </ul>
         ) : (
           <div className="empty">
@@ -463,16 +559,17 @@ export function TasksView({ settings, autoFocusAdd }: TasksViewProps) {
         )}
       </section>
 
-      <section className="card task-group rise">
+      <section
+        data-drop-list="later"
+        className={`card task-group rise ${sortDrag.over?.list === "later" && sortDrag.drag?.from === "now" ? "is-drop-target" : ""}`}
+      >
         <header className="task-group__head">
           <h2 className="title-m">Later</h2>
           <span className="label-m muted">{parked.length}</span>
         </header>
         {parked.length > 0 ? (
           <ul className="task-list">
-            {parked.map((t) =>
-              row(t, [{ icon: "now", label: "Start now", onClick: () => run("toggle_task_active", { id: t.id }) }, del(t.id)])
-            )}
+            {parked.map((t) => row(t, [del(t.id)], true, "later"))}
           </ul>
         ) : (
           <p className="body-m muted task-group__note">

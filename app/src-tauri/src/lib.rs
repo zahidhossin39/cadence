@@ -281,6 +281,8 @@ pub fn run() {
             commands::set_task_when,
             commands::set_task_tag,
             commands::set_task_step,
+            commands::rename_task,
+            commands::move_task,
             commands::complete_step,
             commands::archive_task,
             commands::get_nudge_task,

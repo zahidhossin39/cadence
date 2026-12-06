@@ -393,6 +393,34 @@ pub fn set_task_tag(id: String, tag: Option<String>, state: State<'_, SharedEngi
 }
 
 #[tauri::command]
+pub fn rename_task(id: String, title: String, state: State<'_, SharedEngineState>) -> Result<Task, String> {
+    let title = title.trim().to_string();
+    if title.is_empty() {
+        return Err("A task needs a name.".to_string());
+    }
+    edit_task(&state, &id, |t| {
+        t.title = title;
+        t.touch();
+        Ok(())
+    })
+}
+
+/// Drag and drop: into Now or Later, just before `before` (or at the end).
+#[tauri::command]
+pub fn move_task(
+    id: String,
+    active: bool,
+    before: Option<String>,
+    state: State<'_, SharedEngineState>,
+) -> Result<Task, String> {
+    let mut s = state.lock().unwrap();
+    let settings = s.settings.clone();
+    let moved = tasks::move_task(&mut s.tasks, &id, active, before.as_deref(), &settings)?;
+    s.storage.save_tasks(&s.tasks);
+    Ok(moved)
+}
+
+#[tauri::command]
 pub fn set_task_step(id: String, step: Option<String>, state: State<'_, SharedEngineState>) -> Result<Task, String> {
     edit_task(&state, &id, |t| {
         t.first_step = step.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());

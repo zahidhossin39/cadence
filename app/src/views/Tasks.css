@@ -350,10 +350,6 @@
   outline-offset: 0;
 }
 
-.task-editor__clear {
-  align-self: flex-start;
-}
-
 .fade-check {
   padding: var(--sp-4);
   display: flex;
@@ -425,10 +421,172 @@
   color: var(--md-primary);
 }
 
-.pick-chip--time[aria-pressed="true"] {
-  border-style: solid;
+.pick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.pick-chip__text {
+/* "+ New" tag: a quiet dashed chip that becomes a small field in place. */
+.pick-chip--new {
+  border-style: dashed;
+}
+
+.pick-chip--input {
+  gap: 2px;
+  border-color: var(--md-primary);
+  color: var(--md-primary);
+  animation: rise var(--dur-short) var(--ease-decelerate);
+}
+
+.pick-chip__field {
+  width: 9ch;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--md-on-surface);
+  font: inherit;
+}
+
+/* A picked reminder time: the chip changes it, the ✕ clears it. */
+.pick-time {
+  display: inline-flex;
+  align-items: center;
   animation: rise var(--dur-medium) var(--ease-decelerate);
 }
+
+.pick-time__main {
+  border-radius: var(--shape-full) 0 0 var(--shape-full);
+  padding-right: var(--sp-2);
+}
+
+.pick-time__clear {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--md-primary);
+  border-left: 0;
+  border-radius: 0 var(--shape-full) var(--shape-full) 0;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+/* Editing the name: reads like the title, with a pen and an underline. */
+.task__body--editing {
+  cursor: default;
+}
+
+.task__title-edit {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  border-bottom: 1px solid var(--md-outline-variant);
+  transition: border-color var(--dur-short) var(--ease-standard);
+}
+
+.task__title-edit:focus-within {
+  border-color: var(--md-primary);
+}
+
+.task__title-input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--md-on-surface);
+}
+
+.task__title-pen {
+  flex: none;
+  color: var(--md-on-surface-variant);
+}
+
+.task__close svg {
+  transform: rotate(-90deg);
+}
+
+.task.is-editing .task__actions {
+  opacity: 1;
+}
+
+.task-editor__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.task-editor__foot .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: calc(-1 * var(--sp-3));
+}
+
+.task-editor__hint {
+  opacity: 0.8;
+}
+
+/* ---- Drag to reorder --------------------------------------------- */
+
+/* A long press shouldn't select text or open the system menu. */
+.task__main {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.task__body--editing,
+.task__title-input {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+body.is-task-dragging,
+body.is-task-dragging * {
+  cursor: grabbing !important;
+}
+
+.task.is-sliding {
+  transition: transform 220ms var(--ease-spring), opacity var(--dur-medium) var(--ease-standard);
+}
+
+.task.is-lifted {
+  position: relative;
+  z-index: 5;
+  background: var(--md-surface-container-highest);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.35), 0 0 0 1px var(--md-outline-variant);
+  animation: none;
+  transition: box-shadow var(--dur-short) var(--ease-standard);
+}
+
+.task-group {
+  transition: box-shadow var(--dur-short) var(--ease-standard);
+}
+
+.task-group.is-drop-target {
+  box-shadow: 0 0 0 2px var(--md-primary);
+}
+
+.task-group.is-drop-refused {
+  box-shadow: 0 0 0 2px var(--md-error);
+}
+
+.task-group.is-shaking {
+  animation: refuse 420ms var(--ease-standard);
+}
+
+@keyframes refuse {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task.is-sliding { transition: none; }
+  .task-group.is-shaking { animation: none; }
+}
+

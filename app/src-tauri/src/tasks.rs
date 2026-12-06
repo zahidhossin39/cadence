@@ -200,6 +200,41 @@ pub fn activate_task(tasks: &mut [Task], id: &str, settings: &Settings) -> Resul
     Ok(task.clone())
 }
 
+/// Drag and drop: puts a task in Now (`active`) or Later, just before `before`
+/// (or at the end of that list). The lists show tasks in saved order, so the
+/// order is simply the position in `tasks`. Now still holds at most the cap.
+pub fn move_task(
+    tasks: &mut Vec<Task>,
+    id: &str,
+    active: bool,
+    before: Option<&str>,
+    settings: &Settings,
+) -> Result<Task, String> {
+    let from = tasks.iter().position(|t| t.id == id).ok_or_else(|| "Task not found".to_string())?;
+    if active && !tasks[from].active {
+        let in_now = tasks.iter().filter(|t| t.active && t.is_open()).count() as u32;
+        if in_now >= settings.wip_limit {
+            return Err(format!("Now holds {} at a time. Move one to Later first.", settings.wip_limit));
+        }
+    }
+    if before == Some(id) && tasks[from].active == active {
+        return Ok(tasks[from].clone()); // dropped onto itself: stays put
+    }
+    let mut task = tasks.remove(from);
+    if task.active != active {
+        task.active = active;
+        task.archived = false;
+        task.touch();
+    }
+    let at = before
+        .and_then(|b| tasks.iter().position(|t| t.id == b))
+        // No anchor: right after the last task of the same list.
+        .or_else(|| tasks.iter().rposition(|t| t.is_open() && t.active == active).map(|i| i + 1))
+        .unwrap_or(tasks.len());
+    tasks.insert(at, task.clone());
+    Ok(task)
+}
+
 /// The task the break screen asks about. Tasks waiting for "next break" come
 /// first; otherwise the active task asked about least recently, preferring
 /// ones with no reminder yet. The same answer holds for a few minutes, so
@@ -317,6 +352,40 @@ mod tests {
         assert!(resolve_when("at:2099-01-01T09:15:00.000Z").is_err()); // too far
         let js = (Utc::now() + Duration::days(2)).format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
         assert!(resolve_when(&format!("at:{js}")).unwrap().0.is_some());
+    }
+
+    #[test]
+    fn dragging_reorders_and_moves_between_lists() {
+        let s = Settings::default(); // Now holds 3
+        let mut v: Vec<Task> = ["a", "b", "c", "d"].iter().map(|n| Task::new(n.to_string())).collect();
+        let id = |v: &Vec<Task>, n: &str| v.iter().find(|t| t.title == n).unwrap().id.clone();
+        let titles = |v: &Vec<Task>, active: bool| -> String {
+            v.iter().filter(|t| t.active == active).map(|t| t.title.as_str()).collect()
+        };
+        // Reorder inside Later: d before b.
+        let (d, b) = (id(&v, "d"), id(&v, "b"));
+        move_task(&mut v, &d, false, Some(&b), &s).unwrap();
+        assert_eq!(titles(&v, false), "adbc");
+        // Into Now, no anchor: goes to the end of Now.
+        for n in ["c", "a", "b"] {
+            let i = id(&v, n);
+            move_task(&mut v, &i, true, None, &s).unwrap();
+        }
+        assert_eq!(titles(&v, true), "cab");
+        assert_eq!(titles(&v, false), "d");
+        // Now is full: refused, nothing moves.
+        let d = id(&v, "d");
+        assert!(move_task(&mut v, &d, true, None, &s).is_err());
+        assert_eq!(titles(&v, true), "cab");
+        // Back to Later, in front of d.
+        let (a, d) = (id(&v, "a"), id(&v, "d"));
+        move_task(&mut v, &a, false, Some(&d), &s).unwrap();
+        assert_eq!(titles(&v, true), "cb");
+        assert_eq!(titles(&v, false), "ad");
+        // Dropping onto itself changes nothing.
+        let c = id(&v, "c");
+        move_task(&mut v, &c, true, Some(&c), &s).unwrap();
+        assert_eq!(titles(&v, true), "cb");
     }
 
     #[test]
