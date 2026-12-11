@@ -14,13 +14,13 @@ Unlike rigid timer apps that interrupt you mid-thought, Cadence waits for natura
 
 ## Tech Stack
 
-- **Desktop & Mobile Shell:** Tauri v2 + Rust (pp/src-tauri/)
-- **Frontend:** React + TypeScript (pp/src/)
+- **Desktop & Mobile Shell:** Tauri v2 + Rust (`app/src-tauri/`)
+- **Frontend:** React + TypeScript (`app/src/`)
 
 ## Downloads & Development
 
 - Check the [Releases](https://github.com/zahidhossin39/cadence/releases) page for prebuilt binaries.
-- The Tauri application source lives inside [pp/](app/).
+- The Tauri application source lives inside [`app/`](app/).
 
 ## License
 
