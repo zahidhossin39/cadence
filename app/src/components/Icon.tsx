@@ -155,6 +155,12 @@ const PATHS: Record<string, React.ReactNode> = {
   chevron: <path d="m9 6 6 6-6 6" />,
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   edit: <path d="M4.5 19.5h4l10-10a2.8 2.8 0 0 0-4-4l-10 10v4Z" />,
+  notes: (
+    <>
+      <rect x="4.5" y="3.5" width="15" height="17" rx="3" />
+      <path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4.5" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

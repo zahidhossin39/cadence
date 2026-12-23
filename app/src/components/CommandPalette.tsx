@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Icon } from "./Icon";
+import { IS_MOBILE } from "../platform";
 import "./CommandPalette.css";
 
 type Command = {
@@ -31,6 +32,7 @@ export function CommandPalette({ onNavigate }: { onNavigate: (tab: string) => vo
     { id: "stop-focus", label: "Finish focus session", icon: "stop", run: () => { invoke("stop_focus").catch(() => {}); } },
     { id: "nav-panel", label: "Go to Today", icon: "today", run: () => onNavigate("panel") },
     { id: "nav-tasks", label: "Go to Tasks", icon: "tasks", run: () => onNavigate("tasks") },
+    ...(!IS_MOBILE ? [{ id: "nav-notes", label: "Go to Notes", icon: "notes", run: () => onNavigate("notes") }] : []),
     { id: "nav-log", label: "Go to Journey", icon: "journey", run: () => onNavigate("log") },
     { id: "nav-settings", label: "Go to Settings", icon: "settings", run: () => onNavigate("settings") },
   ];

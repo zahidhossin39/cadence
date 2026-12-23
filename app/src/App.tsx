@@ -5,6 +5,7 @@ import { Sample } from "./components/StripChart";
 import { LiveSnapshot, Settings } from "./types";
 import { PanelView } from "./views/Panel";
 import { TasksView } from "./views/Tasks";
+import { NotesView } from "./views/Notes";
 import { LogView } from "./views/Log";
 import { SettingsView } from "./views/Settings";
 import { CommandPalette, openPalette } from "./components/CommandPalette";
@@ -19,14 +20,22 @@ import { PickToday } from "./components/PickToday";
 import { localDate } from "./taskTime";
 import "./App.css";
 
-type Tab = "panel" | "tasks" | "log" | "settings";
+type Tab = "panel" | "tasks" | "notes" | "log" | "settings";
 
-const NAV: { tab: Tab; label: string; icon: string }[] = [
-  { tab: "panel", label: "Today", icon: "today" },
-  { tab: "tasks", label: "Tasks", icon: "tasks" },
-  { tab: "log", label: "Journey", icon: "journey" },
-  { tab: "settings", label: "Settings", icon: "settings" },
-];
+const NAV: { tab: Tab; label: string; icon: string }[] = IS_MOBILE
+  ? [
+      { tab: "panel", label: "Today", icon: "today" },
+      { tab: "tasks", label: "Tasks", icon: "tasks" },
+      { tab: "log", label: "Journey", icon: "journey" },
+      { tab: "settings", label: "Settings", icon: "settings" },
+    ]
+  : [
+      { tab: "panel", label: "Today", icon: "today" },
+      { tab: "tasks", label: "Tasks", icon: "tasks" },
+      { tab: "notes", label: "Notes", icon: "notes" },
+      { tab: "log", label: "Journey", icon: "journey" },
+      { tab: "settings", label: "Settings", icon: "settings" },
+    ];
 
 /* Variable reward: the same action never gets the same thank-you twice in a
    row. Small surprise is what makes a habit feel good instead of nagging. */
@@ -49,6 +58,8 @@ export default function App() {
   const [taskVersion, setTaskVersion] = useState(0);
   // Set briefly when the widget's + button opened the app.
   const [focusAdd, setFocusAdd] = useState(false);
+  // Mobile combines Tasks and Notes into one tab with a quick toggle.
+  const [mobileWorkMode, setMobileWorkMode] = useState<"tasks" | "notes">("tasks");
 
   const mainRef = useRef<HTMLElement>(null);
   const setActiveTab = (tab: Tab) => {
@@ -74,8 +85,8 @@ export default function App() {
       .then((cfg) => {
         setSettings(cfg);
         const saved = cfg.last_view as Tab;
-        if (["panel", "tasks", "log", "settings"].includes(saved)) {
-          setActiveTabState(saved);
+        if (["panel", "tasks", "notes", "log", "settings"].includes(saved)) {
+          setActiveTabState(IS_MOBILE && saved === "notes" ? "tasks" : saved);
         }
       })
       .catch(() => {});
@@ -140,6 +151,7 @@ export default function App() {
         .then((action) => {
           if (action !== "add") return;
           setActiveTab("tasks");
+          setMobileWorkMode("tasks");
           setFocusAdd(true);
           window.setTimeout(() => setFocusAdd(false), 800);
         })
@@ -232,20 +244,62 @@ export default function App() {
       </nav>
 
       <main className="view-container" ref={mainRef}>
-        <div key={activeTab} className="view-transition">
-          {activeTab === "panel" && (
-            <PanelView
-              snapshot={snapshot}
-              settings={settings}
-              samples={samples}
-              nowMinute={nowMinute}
-            />
+        <div className={`tab-pane ${activeTab === "panel" ? "is-active" : ""}`} aria-hidden={activeTab !== "panel"}>
+          <PanelView
+            snapshot={snapshot}
+            settings={settings}
+            samples={samples}
+            nowMinute={nowMinute}
+          />
+        </div>
+
+        <div className={`tab-pane ${activeTab === "tasks" ? "is-active" : ""}`} aria-hidden={activeTab !== "tasks"}>
+          {IS_MOBILE ? (
+            <div className="page">
+              <div className="mobile-work-switch" role="tablist" aria-label="Tasks or Notes">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileWorkMode === "tasks"}
+                  className={`mobile-work-switch__btn state ${mobileWorkMode === "tasks" ? "is-active" : ""}`}
+                  onClick={() => setMobileWorkMode("tasks")}
+                >
+                  <Icon name="tasks" size={16} /> Tasks
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileWorkMode === "notes"}
+                  className={`mobile-work-switch__btn state ${mobileWorkMode === "notes" ? "is-active" : ""}`}
+                  onClick={() => setMobileWorkMode("notes")}
+                >
+                  <Icon name="notes" size={16} /> Notes
+                </button>
+              </div>
+              <div className={`tab-pane ${mobileWorkMode === "tasks" ? "is-active" : ""}`}>
+                <TasksView key={taskVersion} settings={settings} autoFocusAdd={focusAdd} />
+              </div>
+              <div className={`tab-pane ${mobileWorkMode === "notes" ? "is-active" : ""}`}>
+                <NotesView compactHeader active={activeTab === "tasks" && mobileWorkMode === "notes"} />
+              </div>
+            </div>
+          ) : (
+            <TasksView key={taskVersion} settings={settings} autoFocusAdd={focusAdd} />
           )}
-          {activeTab === "tasks" && <TasksView key={taskVersion} settings={settings} autoFocusAdd={focusAdd} />}
-          {activeTab === "log" && <LogView />}
-          {activeTab === "settings" && (
-            <SettingsView settings={settings} onSettingsUpdated={setSettings} />
-          )}
+        </div>
+
+        {!IS_MOBILE && (
+          <div className={`tab-pane ${activeTab === "notes" ? "is-active" : ""}`} aria-hidden={activeTab !== "notes"}>
+            <NotesView active={activeTab === "notes"} />
+          </div>
+        )}
+
+        <div className={`tab-pane ${activeTab === "log" ? "is-active" : ""}`} aria-hidden={activeTab !== "log"}>
+          <LogView active={activeTab === "log"} />
+        </div>
+
+        <div className={`tab-pane ${activeTab === "settings" ? "is-active" : ""}`} aria-hidden={activeTab !== "settings"}>
+          <SettingsView settings={settings} onSettingsUpdated={setSettings} />
         </div>
       </main>
 

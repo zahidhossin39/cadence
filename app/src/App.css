@@ -153,13 +153,18 @@
   overflow-y: auto;
 }
 
-.view-transition {
+.tab-pane {
+  display: none;
   min-height: 100%;
-  animation: view-in var(--dur-medium) var(--ease-decelerate) both;
+}
+
+.tab-pane.is-active {
+  display: block;
+  animation: view-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 @keyframes view-in {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
 

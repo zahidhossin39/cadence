@@ -26,18 +26,19 @@ function shortWhen(iso: string): string {
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
-export function LogView() {
+export function LogView({ active = true }: { active?: boolean }) {
   const [history, setHistory] = useState<DayState[]>([]);
   const [sessions, setSessions] = useState<FocusSession[]>([]);
 
   useEffect(() => {
+    if (!active) return;
     invoke<DayState[]>("get_day_history", { days: 30 })
       .then((d) => Array.isArray(d) && setHistory(d))
       .catch(() => {});
     invoke<FocusSession[]>("get_focus_sessions", { limit: 20 })
       .then((d) => Array.isArray(d) && setSessions(d))
       .catch(() => {});
-  }, []);
+  }, [active]);
 
   const eyeTaken = history.reduce((a, d) => a + d.eye_breaks_taken, 0);
   const moveTaken = history.reduce((a, d) => a + d.move_breaks_taken, 0);

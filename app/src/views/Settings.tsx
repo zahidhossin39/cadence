@@ -2,12 +2,22 @@ import { useEffect, useRef, useState } from "react";
 import { IS_MOBILE } from "../platform";
 import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { checkNow, installUpdate, useUpdate } from "../update";
 import { Toggle } from "../components/Toggle";
 import { Field } from "../components/Field";
 import { Icon } from "../components/Icon";
 import { BreakStyle, BreakStylePicker } from "../components/BreakStylePicker";
 import { Settings } from "../types";
+import {
+  NotesSyncConfig,
+  NotesSyncMode,
+  buildGoogleAuthUrl,
+  loadNotes,
+  loadSyncConfig,
+  saveSyncConfig,
+  syncWithGoogleDrive,
+} from "../notesStore";
 import "./Settings.css";
 
 type SettingsViewProps = {
@@ -355,6 +365,10 @@ export function SettingsView({ settings, onSettingsUpdated }: SettingsViewProps)
           onChange={(v) => setValue("task_decay_days", v)} />
       </Section>
 
+      <Section icon="notes" title="Notes & sync" subtitle="Saved locally by default, with optional Google Drive sync.">
+        <NotesSyncSettings />
+      </Section>
+
       {!IS_MOBILE && (<>
 <Section icon="folder" title="Obsidian vault" subtitle="Sync notes into a local folder.">
         <div className="setting-row is-static vault">
@@ -403,6 +417,137 @@ export function SettingsView({ settings, onSettingsUpdated }: SettingsViewProps)
           onChange={(v) => setValue("check_updates", v)} />
         <UpdateRow />
       </Section>
+    </div>
+  );
+}
+
+function NotesSyncSettings() {
+  const [cfg, setCfg] = useState<NotesSyncConfig>(() => loadSyncConfig());
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const update = (patch: Partial<NotesSyncConfig>) => {
+    const next = { ...cfg, ...patch };
+    setCfg(next);
+    saveSyncConfig(next);
+  };
+
+  const handleConnectDrive = async () => {
+    if (!cfg.gdriveClientId.trim()) {
+      setStatus("Paste your Google OAuth Client ID first.");
+      return;
+    }
+    const url = buildGoogleAuthUrl(cfg.gdriveClientId);
+    try {
+      await openUrl(url);
+      setStatus("Opened Google sign-in in your browser. Paste the access token below once authorized.");
+    } catch {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+  };
+
+  const handleSyncNow = async () => {
+    setBusy(true);
+    setStatus("Syncing…");
+    const res = await syncWithGoogleDrive(loadNotes(), cfg);
+    setBusy(false);
+    setStatus(res.message);
+    if (res.config) setCfg(res.config);
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="setting-row is-static">
+        <div className="setting-row__text">
+          <span className="title-s">Storage location</span>
+          <span className="body-s muted">
+            Local keeps notes on this device. Google Drive syncs them across Windows and Android.
+          </span>
+        </div>
+        <div style={{ display: "flex", gap: 6 }}>
+          {(["local", "gdrive"] as NotesSyncMode[]).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              className={`btn ${cfg.mode === mode ? "btn--filled" : "btn--tonal"} state`}
+              onClick={() => update({ mode })}
+            >
+              {mode === "local" ? "Local (Default)" : "Google Drive"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {cfg.mode === "gdrive" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 4 }}>
+          <div className="setting-row is-static">
+            <div className="setting-row__text">
+              <span className="title-s">Google OAuth Client ID</span>
+              <span className="body-s muted">
+                From Google Cloud Console (Drive API enabled, redirect URI http://127.0.0.1).
+              </span>
+            </div>
+            <input
+              type="text"
+              className="notes-task-link"
+              style={{ minWidth: 220 }}
+              placeholder="xxxx.apps.googleusercontent.com"
+              value={cfg.gdriveClientId}
+              onChange={(e) => update({ gdriveClientId: e.target.value })}
+            />
+          </div>
+
+          <div className="setting-row is-static">
+            <div className="setting-row__text">
+              <span className="title-s">Access token</span>
+              <span className="body-s muted">
+                Copy the access_token from the browser redirect URL after signing in.
+              </span>
+            </div>
+            <input
+              type="password"
+              className="notes-task-link"
+              style={{ minWidth: 220 }}
+              placeholder="ya29.…"
+              value={cfg.gdriveAccessToken ?? ""}
+              onChange={(e) => update({ gdriveAccessToken: e.target.value.trim() || null })}
+            />
+          </div>
+
+          <div className="setting-row is-static">
+            <div className="setting-row__text">
+              <span className="title-s">
+                {cfg.gdriveAccessToken ? "Connected to Google Drive" : "Not connected yet"}
+              </span>
+              <span className="body-s muted">
+                {status ||
+                  (cfg.lastSyncedAt
+                    ? `Last synced ${new Date(cfg.lastSyncedAt).toLocaleString()}`
+                    : "Sign in in your browser, paste the token, then tap Sync now.")}
+              </span>
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn--tonal state"
+                onClick={handleConnectDrive}
+              >
+                Open Google sign-in
+              </button>
+              {cfg.gdriveAccessToken && (
+                <button
+                  type="button"
+                  className="btn btn--filled state"
+                  disabled={busy}
+                  onClick={handleSyncNow}
+                >
+                  {busy ? "Syncing…" : "Sync now"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
